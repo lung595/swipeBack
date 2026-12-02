@@ -32,7 +32,8 @@ Ideas, not promises, and no dates. The sections below come in this order, each o
 - [x] Size, colour (accent, neutral or your own), line thickness, opacity, blur behind, reduce motion, in every style.
 - [x] Four or five knobs of its own in each style, a live preview that plays a swipe then follows your fingers, and a reset per row, per style and for the whole plugin.
 - [x] Nothing goes back while you try a swipe in the settings preview.
-- [ ] Sling: an opacity of its own for the membrane between the edge and the elastic.
+- [x] Sling: an opacity of its own for the membrane between the edge and the elastic, 0 for none; the common *Opacity* thins the bubble only.
+- [ ] Sling: cut the membrane out under the bubble, so a thin or blurred bubble shows what is behind, not the membrane.
 - [ ] Drop and Comet: check the new default look (Drop's relief, Comet's glow) with real fingers, or put the old look back by default.
 - [ ] Check every style on a light theme and on a light or white window.
 - [ ] Several screens: the bubble on the screen with the pointer.

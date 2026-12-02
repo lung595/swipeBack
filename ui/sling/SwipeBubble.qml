@@ -74,6 +74,12 @@ Item {
     // This style's own knobs, each 1 as designed (Knobs.js)
     readonly property real tense: (tweaks.tension ?? 100) / 100
     readonly property real twang: (tweaks.twang ?? 100) / 100
+    // The membrane's alpha once taut, 0.6 of it while slack: none at 0, 0.2 at the default 50
+    // (as designed), whole at 100. Its own: the common opacity thins the bubble alone.
+    readonly property real skin: Math.min(1, 0.2 * Math.pow((tweaks.membrane ?? 50) / 50, 2.33))
+    // A taut membrane stronger than designed nears the cookie's own colour: the cookie's rim
+    // turns to the arrow's colour with it, 0 to 1, so it never melts into the skin
+    readonly property real liner: taut ? Math.max(0, (skin - 0.2) / 0.8) : 0
     // The elastic's line, and the bubble's rim once its fill thins
     readonly property real wire: (taut ? 3 : 2) * stroke
 
@@ -279,7 +285,7 @@ Item {
             ShapePath {
                 strokeColor: "transparent"
                 strokeWidth: 0
-                fillColor: (bubble.tweaks.membrane ?? true) ? Theme.withAlpha(elastic.ink, (bubble.taut ? 0.2 : 0.12) * bubble.fillOpacity) : "transparent"
+                fillColor: Theme.withAlpha(elastic.ink, bubble.skin * (bubble.taut ? 1 : 0.6))
 
                 PathPolyline {
                     path: elastic.points
@@ -350,10 +356,11 @@ Item {
                 progress: bubble.taut ? 1 : 0
                 // Its narrowest, in sizes: where the blur must stay within
                 readonly property real thin: Math.min(...fromProfile) + (Math.min(...toProfile) - Math.min(...fromProfile)) * clampedProgress
-                // Its outline, the line's width within: [] while the fill is whole
+                // Its outline, the line's width within: [] while the fill is whole and the
+                // membrane no stronger than designed
                 readonly property var rim: {
                     const points = [];
-                    if (bubble.fillOpacity >= 1 || Theme.shapeScale === 0)
+                    if ((bubble.fillOpacity >= 1 && bubble.skin <= 0.2) || Theme.shapeScale === 0)
                         return points;
                     for (let i = 0; i <= samples; i++) {
                         const n = i % samples, a = -Math.PI + 2 * Math.PI * n / samples;
@@ -390,8 +397,10 @@ Item {
 
                     ShapePath {
                         fillColor: "transparent"
-                        strokeColor: Theme.withAlpha(shape.color, 1)
+                        strokeColor: Qt.tint(Theme.withAlpha(shape.color, 1), Theme.withAlpha(bubble.onAccent, bubble.liner))
                         strokeWidth: bubble.wire
+                        // Round too where its two ends meet
+                        capStyle: ShapePath.RoundCap
                         joinStyle: ShapePath.RoundJoin
 
                         PathPolyline {
