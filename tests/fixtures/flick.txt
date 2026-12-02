@@ -1,0 +1,9 @@
+-event15  DEVICE_ADDED                 swipeBack test Touchpad           seat0 default group1  cap:pg  size 120x80mm tap (dl off) left scroll-nat scroll-2fg-edge click-buttonareas-clickfinger dwt-on dwtp-on
+ event15  POINTER_SCROLL_FINGER        +0.027s	vert 0.00/0.0 horiz 25.77/0.0* (finger)
+ event15  POINTER_SCROLL_FINGER     2  +0.036s	vert 0.00/0.0 horiz 25.77/0.0* (finger)
+ event15  POINTER_SCROLL_FINGER     3  +0.046s	vert 0.00/0.0 horiz 25.77/0.0* (finger)
+ event15  POINTER_SCROLL_FINGER     4  +0.055s	vert 0.00/0.0 horiz 25.77/0.0* (finger)
+ event15  POINTER_SCROLL_FINGER     5  +0.064s	vert 0.00/0.0 horiz 25.77/0.0* (finger)
+ event15  POINTER_SCROLL_FINGER     6  +0.073s	vert 0.00/0.0 horiz 25.77/0.0* (finger)
+ event15  POINTER_SCROLL_FINGER     7  +0.082s	vert 0.00/0.0 horiz 25.77/0.0* (finger)
+ event15  POINTER_SCROLL_FINGER     8  +0.082s	vert 0.00/0.0* horiz 0.00/0.0* (finger)
