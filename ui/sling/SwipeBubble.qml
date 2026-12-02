@@ -26,8 +26,18 @@ Item {
     property string outcome: ""
     // 0.8 small, 1, 1.3 large
     property real sizeScale: 1
-    // The surface's own tones in place of the accent
-    property bool neutral: false
+    // The colour of what stands out and of what is drawn on it: the theme's accent, its
+    // greys or the user's own colour, resolved by ui/Stage.qml
+    property color tint: Theme.primary
+    property color onTint: Theme.primaryText
+    // How thick the lines are, 1 as designed (0.5 to 2.5)
+    property real stroke: 1
+    // How opaque the fills are, 0.2 to 1 (ui/Stage.qml fades the whole unless handles has it)
+    property real fillOpacity: 1
+    // The compositor blurs behind the bubble: a fill may want to let it through
+    property bool blur: false
+    // This style's own knobs (Knobs.js), { key: value }, every key there under ui/Stage.qml
+    property var tweaks: ({})
     // No spring, turn or stretch: Plain.qml's fade and fill alone
     property bool reduceMotion: false
     // How far the fingers wandered up (-) or down (+) since the swipe began, -1 to 1
@@ -40,9 +50,17 @@ Item {
     // The window it needs at its edge
     readonly property real stageWidth: Math.ceil(pull * 1.4 + size * 1.5)
     readonly property real stageHeight: Math.ceil(half * 2 + 16)
+    // The knobs this style draws itself, of "fillOpacity" and "blur"; ui/Stage.qml does the
+    // others plainly (all of it fades as one, the blur is behind all it draws)
+    readonly property var handles: []
+    // The round rectangle to blur behind once "blur" is handled here, in this item's own
+    // coordinates as drawn (mirrored too, if the style mirrors); no width: none. It never
+    // fades: shrink it as the bubble leaves.
+    readonly property rect blurRect: Qt.rect(0, 0, 0, 0)
+    readonly property real blurRadius: 0
 
-    readonly property color accent: neutral ? Theme.surfaceText : Theme.primary
-    readonly property color onAccent: neutral ? Theme.surfaceContainerHighest : Theme.primaryText
+    readonly property color accent: tint
+    readonly property color onAccent: onTint
     // It follows the fingers up and down a little: at most this far
     readonly property real sway: drift * size * 0.9
     // Drawn for the left edge and mirrored for the right one: the arrow is told the other way there

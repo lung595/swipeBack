@@ -47,6 +47,8 @@ Column {
         width: parent.width
         title: root.label
         description: root.description
+        changed: root.ready && root.value !== root.defaultValue
+        onReset: root.value = root.defaultValue
     }
 
     Flow {

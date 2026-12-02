@@ -6,10 +6,10 @@ import qs.Common
 import qs.Services
 import qs.Modules.Plugins
 import "core/Swipe.js" as Swipe
-import "ui/Styles.js" as Styles
+import "ui"
 
 // Two fingers across the touchpad go back or forward everywhere, Firefox's way: right is
-// back, left forward, with Shelf's bubble at the screen's edge (ui/SwipeBubble.qml).
+// back, left forward, with a bubble at the screen's edge (ui/Edge.qml, the styles of ui/Styles.js).
 //
 // The compositor has no such gesture and gives two-finger travel to the app as a scroll, so
 // this reads the touchpad beside it: `libinput debug-events` (needs read access to the
@@ -34,14 +34,8 @@ PluginComponent {
             angle: pluginData.angle ?? "normal"
         })
     readonly property bool keys: pluginData.action === "keys"
+    // The bubble's own settings are read where it is drawn (ui/Stage.qml)
     readonly property bool indicator: pluginData.indicator ?? true
-    readonly property string style: pluginData.bubbleStyle ?? "expressive"
-    readonly property real sizeScale: ({
-            small: 0.8,
-            large: 1.3
-        })[pluginData.bubbleSize] ?? 1
-    readonly property bool neutral: pluginData.bubbleColor === "neutral"
-    readonly property bool reduceMotion: pluginData.reduceMotion ?? false
     // The travel that arms the bubble, in libinput's units
     readonly property real reach: Math.max(15, Math.min(60, Number(pluginData.reachMm ?? 30) || 30)) * Swipe.perMm
 
@@ -50,9 +44,17 @@ PluginComponent {
     readonly property var win: ToplevelManager.activeToplevel
     readonly property bool paused: !active || pauseFullscreen && (win?.fullscreen ?? false) || !Swipe.allows(win?.appId ?? "", appMode, excluded, onlyApps)
 
+    // The settings' preview while there is one (components/settings/Preview.qml sets it; gone
+    // with the page). While it is watched the swipe is a rehearsal: read and told as ever,
+    // for the preview to follow, but no button is pressed and no bubble shown at the edge.
+    property Item rehearser: null
+    readonly property bool rehearsal: rehearser?.watched ?? false
+
     // core/Swipe.js's state, and what the bubble shows of it
     property var swipe: Swipe.fresh()
     property real gone: 0
+    // The way gone in reaches: what a style is given
+    readonly property real t: Math.abs(gone) / reach
     property bool live: false
     property bool fromRight: false
     property bool forward: false
@@ -83,6 +85,10 @@ PluginComponent {
     }
 
     onPausedChanged: rest()
+    onRehearsalChanged: {
+        rest();
+        sync();
+    }
 
     function line(text) {
         if (text.indexOf("POINTER_SCROLL_FINGER") < 0) {
@@ -95,7 +101,7 @@ PluginComponent {
             return;
         }
         const ev = Swipe.parse(text);
-        if (!ev || paused)
+        if (!ev || paused && !rehearsal)
             return;
         const far = swipe.x, speed = ev.stop ? Swipe.speed(swipe, ev.t) : 0;
         const end = Swipe.act(Swipe.feed(swipe, ev, reach, tune), invert, forwardOn);
@@ -114,6 +120,8 @@ PluginComponent {
         if (end === "")
             return;
         outcome = end;
+        if (rehearsal)
+            return;
         last = end;
         recent = recent.concat([{
                 mm: Math.round(Math.abs(far) / Swipe.perMm),
@@ -140,7 +148,7 @@ PluginComponent {
     }
 
     function sync() {
-        reader.running = active;
+        reader.running = active || rehearsal;
         injector.running = active;
     }
 
@@ -151,7 +159,7 @@ PluginComponent {
         interval: 5000
         repeat: true
         triggeredOnStart: true
-        running: root.active && !(reader.running && injector.running)
+        running: root.active && !(reader.running && injector.running) || root.rehearsal && !reader.running
         onTriggered: root.sync()
     }
 
@@ -192,52 +200,15 @@ PluginComponent {
         stdinEnabled: true
     }
 
-    // The bubble's own little window at the edge it comes from: there only while a swipe
-    // shows, and nothing of it takes the pointer
-    PanelWindow {
+    Edge {
         id: edge
 
         screen: CompositorService.getFocusedScreen()
-        visible: root.indicator && (root.live || (bubble.item?.shown ?? 0) > 0.01)
-        color: "transparent"
-        anchors.left: !root.fromRight
-        anchors.right: root.fromRight
-        // A style that asks for no height has the whole edge
-        anchors.top: !(bubble.item?.stageHeight > 0)
-        anchors.bottom: !(bubble.item?.stageHeight > 0)
-        implicitWidth: bubble.item?.stageWidth ?? 1
-        implicitHeight: bubble.item?.stageHeight ?? 1
-        mask: Region {}
+        gesture: root
+        pluginData: root.pluginData
+        on: root.indicator && !root.rehearsal
 
         WlrLayershell.namespace: "dms:swipeback"
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.exclusiveZone: -1
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-
-        Loader {
-            id: bubble
-
-            anchors.fill: parent
-            source: Qt.resolvedUrl("ui/" + Styles.style(root.style).file)
-            // Every style takes these (ui/expressive/SwipeBubble.qml lists them); live last, so
-            // the others are in when a style sees the fingers leave
-            onLoaded: {
-                const inputs = {
-                    t: () => Math.abs(root.gone) / root.reach,
-                    armed: () => root.armed,
-                    fromRight: () => root.fromRight,
-                    forward: () => root.forward,
-                    outcome: () => root.outcome,
-                    sizeScale: () => root.sizeScale,
-                    neutral: () => root.neutral,
-                    reduceMotion: () => root.reduceMotion,
-                    drift: () => root.drift,
-                    live: () => root.live
-                };
-                for (const key in inputs)
-                    item[key] = Qt.binding(inputs[key]);
-            }
-        }
     }
 
     IpcHandler {
@@ -251,8 +222,9 @@ PluginComponent {
                 reading: reader.running,
                 buttons: injector.running,
                 focused: root.win?.appId ?? "",
-                style: root.style,
-                drawn: bubble.status === Loader.Ready,
+                rehearsal: root.rehearsal,
+                style: edge.stage.style,
+                drawn: edge.stage.status === Loader.Ready,
                 last: root.last,
                 acted: root.acted,
                 recent: root.recent

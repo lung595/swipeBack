@@ -8,7 +8,8 @@ import ".."
 // screen's edge with the fingers, as Firefox's and Android's predictive back. Its ring fills
 // with the way gone; past the end it turns into a primary cookie with a little pop, and a
 // release then goes back or forward. Let go short and it slides out, nothing done.
-// Every bubble style takes the inputs down to reduceMotion; this one is "expressive".
+// Every bubble style takes the inputs down to armed and gives shown, stageWidth, stageHeight,
+// handles, blurRect and blurRadius (ui/Stage.qml binds them); this one is "expressive".
 Item {
     id: bubble
 
@@ -25,8 +26,18 @@ Item {
     property string outcome: ""
     // Small 0.8, normal 1, large 1.3
     property real sizeScale: 1
-    // The theme's neutral colours in place of its accent
-    property bool neutral: false
+    // The colour of what stands out and of what is drawn on it: the theme's accent, its
+    // greys or the user's own colour, resolved by ui/Stage.qml
+    property color tint: Theme.primary
+    property color onTint: Theme.primaryText
+    // How thick the lines are, 1 as designed (0.5 to 2.5)
+    property real stroke: 1
+    // How opaque the fills are, 0.2 to 1 (ui/Stage.qml fades the whole unless handles has it)
+    property real fillOpacity: 1
+    // The compositor blurs behind the bubble: a fill may want to let it through
+    property bool blur: false
+    // This style's own knobs (Knobs.js), { key: value }, every key there under ui/Stage.qml
+    property var tweaks: ({})
     // No spring, turn or pop: the bubble slides and fills, nothing more
     property bool reduceMotion: false
     // How far the fingers wandered up (-) or down (+) since the swipe began, -1..1: a light
@@ -42,10 +53,18 @@ Item {
     readonly property bool lit: live ? armed : outcome === "back" || outcome === "forward"
     // Half a button: a hint at the edge, as Firefox's 24 to 40 px circle
     readonly property real size: Theme.buttonHeightM * 0.58 * sizeScale
-    readonly property color accent: neutral ? Theme.inverseSurface : Theme.primary
+    readonly property color accent: tint
     // The overlay window it asks for at its edge: room to come in and to follow the drift
     readonly property real stageWidth: size * 1.5 + Theme.spacingS
     readonly property real stageHeight: size * 4
+    // The knobs this style draws itself, of "fillOpacity" and "blur"; ui/Stage.qml does the
+    // others plainly (all of it fades as one, the blur is behind all it draws)
+    readonly property var handles: []
+    // The round rectangle to blur behind once "blur" is handled here, in this item's own
+    // coordinates as drawn (mirrored too, if the style mirrors); no width: none. It never
+    // fades: shrink it as the bubble leaves.
+    readonly property rect blurRect: Qt.rect(0, 0, 0, 0)
+    readonly property real blurRadius: 0
 
     anchors.fill: parent
 
@@ -110,7 +129,7 @@ Item {
             height: width
             strokeWidth: 1.5
             value: Math.min(1, bubble.k)
-            ringColor: bubble.neutral ? Theme.surfaceText : Theme.primary
+            ringColor: bubble.tint
             opacity: bubble.lit ? 0 : 1
 
             Behavior on opacity {
@@ -122,7 +141,7 @@ Item {
             anchors.centerIn: parent
             name: bubble.forward ? "arrow_forward" : "arrow_back"
             size: Theme.iconSizeSmall * bubble.sizeScale
-            color: bubble.lit ? (bubble.neutral ? Theme.inverseOnSurface : Theme.primaryText) : Theme.surfaceText
+            color: bubble.lit ? bubble.onTint : Theme.surfaceText
 
             Behavior on color {
                 Motion.Tint {}

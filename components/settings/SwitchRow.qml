@@ -30,6 +30,8 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         title: root.label
         description: root.description
+        changed: root.ready && root.value !== root.defaultValue
+        onReset: root.value = root.defaultValue
     }
 
     DToggle {

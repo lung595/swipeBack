@@ -14,6 +14,7 @@ Column {
     property int value: defaultValue
     property int minimum: 0
     property int maximum: 100
+    property int step: 1
     property string unit: ""
     // Set once the saved value is read, so the read itself is never written back
     property bool ready: false
@@ -28,6 +29,8 @@ Column {
         width: parent.width
         title: root.label
         description: root.description
+        changed: root.ready && root.value !== root.defaultValue
+        onReset: root.value = root.defaultValue
     }
 
     DSlider {
@@ -37,6 +40,7 @@ Column {
         value: root.value
         minimum: root.minimum
         maximum: root.maximum
+        step: root.step
         unit: root.unit
         onSliderValueChanged: newValue => root.value = newValue
     }

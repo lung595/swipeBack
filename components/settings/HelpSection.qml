@@ -2,7 +2,8 @@ import QtQuick
 import qs.Common
 import qs.DCommon.Widgets
 
-// The "Help" section: the command that tells what the plugin sees, then the report row
+// The "Help" section: the command that tells what the plugin sees, the report row, then the
+// way back to every default
 Column {
     width: parent.width
     spacing: Theme.spacingL
@@ -16,4 +17,6 @@ Column {
     }
 
     CopyReport {}
+
+    ResetAll {}
 }

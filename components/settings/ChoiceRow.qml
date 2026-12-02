@@ -33,6 +33,8 @@ Column {
         width: parent.width
         title: root.label
         description: root.description
+        changed: root.ready && root.value !== root.defaultValue
+        onReset: root.value = root.defaultValue
     }
 
     // No text of its own: that is what makes DMS draw it as the bare list

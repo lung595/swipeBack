@@ -15,7 +15,7 @@ Item {
     property string section: Sections.SECTIONS[0].id
     property string query: ""
     readonly property var results: Search.find(query, prepared)
-    readonly property var prepared: Search.prepare()
+    readonly property var prepared: Search.prepare(Sections.searchable())
     // Below this width the rail would crush the section, so it sits on top
     readonly property bool narrow: width < 400
     property string pendingKey: ""
@@ -81,7 +81,7 @@ Item {
     // What the highlight lands on: the row itself, or the row it depends on when it is
     // hidden by the current state (the prefix hides behind the automatic detection)
     function flashTarget(key) {
-        const entry = Sections.SETTINGS.find(s => s.key === key);
+        const entry = Sections.entry(key);
         return findRow(content, key) || (entry && entry.anchor ? findRow(content, entry.anchor) : null);
     }
 
@@ -92,9 +92,13 @@ Item {
             f = f.parent;
         if (!f)
             return;
+        // A row under a pinned preview (AppearanceSection) is shown below it, not behind it
+        let head = 0;
+        for (let p = row.parent; p && p !== root; p = p.parent)
+            head = Math.max(head, p.pinned ?? 0);
         const y = row.mapToItem(f.contentItem, 0, 0).y;
-        if (y < f.contentY || y + row.height > f.contentY + f.height)
-            f.contentY = Math.max(0, y - Theme.spacingL);
+        if (y < f.contentY + head || y + row.height > f.contentY + f.height)
+            f.contentY = Math.max(0, Math.min(f.contentHeight - f.height, y - Theme.spacingL - head));
     }
 
     readonly property int fadeDuration: SettingsData.reduceMotion ? 150 : 600
@@ -199,7 +203,7 @@ Item {
                     id: hit
                     required property var modelData
                     required property int index
-                    readonly property var setting: Sections.SETTINGS.find(s => s.key === modelData.key)
+                    readonly property var setting: Sections.entry(modelData.key)
                     width: parent.width
                     height: 44
                     radius: Theme.cornerRadius

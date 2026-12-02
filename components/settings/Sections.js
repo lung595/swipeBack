@@ -1,4 +1,5 @@
 .pragma library
+.import "../../ui/Styles.js" as Styles
 
 // The settings page as data: the sections in order and every setting filed under one. The
 // view draws this table and the search indexes it; renaming or moving a section is a
@@ -6,7 +7,7 @@
 // The shape is Sands' (lung595/Sands components/settings/Sections.js, same author, MIT).
 //
 // A setting is { key, section, label, help, words[], default?, anchor? }:
-//   key      the key SwipeBack.qml reads from pluginData, with this default
+//   key      the key SwipeBack.qml or ui/Stage.qml reads from pluginData, with this default
 //   anchor   key of the row to highlight while this one is hidden by the current state
 //   words    search synonyms, English and French
 
@@ -56,7 +57,7 @@ var SETTINGS = [
       "help": "Mouse side buttons, to what is under the pointer, or Alt+Left and Alt+Right, to the focused window",
       "words": ["button", "mouse", "keyboard", "shortcut", "alt", "arrow", "keys", "side", "bouton", "souris", "clavier", "raccourci", "touches", "flèche"] },
 
-    // Appearance: the bubble, then motion
+    // Appearance: the bubble and its style, then what every style can be made
     { "key": "indicator", "section": "appearance", "label": "Show the bubble", "default": true,
       "help": "The bubble at the screen's edge while the fingers move. The swipe works without it",
       "words": ["indicator", "bubble", "hide", "visual", "feedback", "indicateur", "bulle", "cacher", "afficher"] },
@@ -67,20 +68,45 @@ var SETTINGS = [
       "help": "Small, normal or large",
       "words": ["size", "big", "small", "large", "scale", "taille", "grand", "petit", "grande", "petite"] },
     { "key": "bubbleColor", "section": "appearance", "label": "Bubble colour", "default": "accent", "anchor": "indicator",
-      "help": "The theme's accent, or neutral greys",
+      "help": "The theme's accent, neutral greys, or a colour of your own",
       "words": ["color", "colour", "accent", "neutral", "grey", "gray", "tint", "couleur", "neutre", "gris", "teinte"] },
-    { "key": "reduceMotion", "section": "appearance", "label": "Reduce motion", "default": false,
+    { "key": "bubbleCustomColor", "section": "appearance", "label": "Custom colour", "default": "", "anchor": "bubbleColor",
+      "help": "Your own colour for the bubble, from the shell's colour picker",
+      "words": ["custom", "own", "pick", "picker", "hex", "color", "colour", "personnalisée", "couleur", "choisir", "nuancier", "pipette"] },
+    { "key": "bubbleStroke", "section": "appearance", "label": "Line thickness", "default": 100, "anchor": "indicator",
+      "help": "How thick the bubble's lines are drawn",
+      "words": ["stroke", "line", "thick", "thin", "width", "bold", "outline", "épaisseur", "trait", "ligne", "épais", "fin", "contour"] },
+    { "key": "bubbleOpacity", "section": "appearance", "label": "Opacity", "default": 100, "anchor": "indicator",
+      "help": "How much of what is behind shows through the bubble",
+      "words": ["opacity", "transparent", "transparency", "alpha", "see-through", "translucent", "opacité", "transparence", "translucide"] },
+    { "key": "bubbleBlur", "section": "appearance", "label": "Blur behind", "default": false, "anchor": "indicator",
+      "help": "The compositor blurs what is behind the bubble, like frosted glass",
+      "words": ["blur", "frosted", "glass", "background", "backdrop", "flou", "verre", "dépoli", "arrière-plan", "fond"] },
+    { "key": "reduceMotion", "section": "appearance", "label": "Reduce motion", "default": false, "anchor": "indicator",
       "help": "No spring, turn or pop: the bubble slides and fills, nothing more",
       "words": ["motion", "animation", "accessibility", "a11y", "calm", "réduire", "mouvement", "accessibilité", "animations", "calme"] },
 
-    // Help: a read-only entry, so the section exists and search finds the report
+    // Help: entries with no value of their own, so the section exists and search finds them
     { "key": "report", "section": "help", "label": "Anonymous report",
       "help": "Copy a report of versions, states and the last swipes to paste in a GitHub issue",
-      "words": ["bug", "issue", "diagnostic", "debug", "log", "problem", "rapport", "problème", "signaler"] }
+      "words": ["bug", "issue", "diagnostic", "debug", "log", "problem", "rapport", "problème", "signaler"] },
+    { "key": "resetAll", "section": "help", "label": "Reset everything",
+      "help": "Every setting back to its default, each style's own too",
+      "words": ["reset", "default", "defaults", "restore", "factory", "clear", "réinitialiser", "défaut", "restaurer", "remettre", "zéro"] }
 ];
 
 function visibleSettings() {
     return SETTINGS;
+}
+
+// What the search looks through: the table, then every style's own knobs (ui/<id>/Knobs.js)
+function searchable() {
+    return SETTINGS.concat(Styles.knobSettings());
+}
+
+// The table's or a knob's entry for a key, undefined when unknown
+function entry(key) {
+    return searchable().find(x => x.key === key);
 }
 
 // The sections that have at least one setting, in table order

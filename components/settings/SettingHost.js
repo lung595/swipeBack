@@ -27,3 +27,12 @@ function save(row) {
     if (host)
         host.saveValue(row.settingKey, row.value);
 }
+
+// Every setting row under `item` back to its default, each saving itself as it changes
+function reset(item) {
+    for (const c of item.children) {
+        if (typeof c.settingKey === "string" && c.ready && c.defaultValue !== undefined)
+            c.value = c.defaultValue;
+        reset(c);
+    }
+}

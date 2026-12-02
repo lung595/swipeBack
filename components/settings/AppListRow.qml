@@ -38,6 +38,8 @@ Column {
         width: parent.width
         title: root.label
         description: root.description
+        changed: root.ready && root.value !== root.defaultValue
+        onReset: root.value = root.defaultValue
     }
 
     // Saved when the field is left, not on every key
