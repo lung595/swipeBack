@@ -47,20 +47,25 @@ Item {
     property bool armed: t >= 1
     // Something of it is on screen: the window stays for it
     readonly property bool shown: live || phase !== 0 || plain.busy
-    // The window it needs at its edge: its whole height
-    readonly property real stageWidth: Math.ceil(pull * 1.4 + size * 4)
+    // The window it needs at its edge: its whole height, and the burst's ring across
+    readonly property real stageWidth: Math.ceil(pull * 1.4 + size * (1 + 3 * spread))
     readonly property real stageHeight: 0
     // The knobs this style draws itself, of "fillOpacity" and "blur"; ui/Stage.qml does the
     // others plainly (all of it fades as one, the blur is behind all it draws)
-    readonly property var handles: []
+    readonly property var handles: ["fillOpacity", "blur"]
     // The round rectangle to blur behind once "blur" is handled here, in this item's own
     // coordinates as drawn (mirrored too, if the style mirrors); no width: none. It never
     // fades: shrink it as the bubble leaves.
-    readonly property rect blurRect: Qt.rect(0, 0, 0, 0)
-    readonly property real blurRadius: 0
+    readonly property rect blurRect: Qt.rect(fromRight ? width - spot.x - spot.width : spot.x, spot.y, spot.width, spot.height)
+    readonly property real blurRadius: spot.width / 2
+    // Behind the orb alone, a pixel inside its rim; none once the fill hides it or the orb has gone
+    readonly property real veil: !blur || fillOpacity > 0.97 || phase === 0 ? 0 : core - 1
+    // As drawn for the left edge
+    readonly property rect spot: reduceMotion ? plain.blurRect : veil > 1 ? Qt.rect(cx - veil, height / 2 + sway - veil, veil * 2, veil * 2) : Qt.rect(0, 0, 0, 0)
 
     readonly property color accent: tint
-    readonly property color onAccent: onTint
+    // The arrow is on the orb, lighter than the tint onTint is made for: black or white where that would not read
+    readonly property color onAccent: Theme.isLightColor(hot) !== Theme.isLightColor(onTint) ? onTint : Theme.isLightColor(hot) ? Theme.contrastDark : Theme.contrastLight
     // It follows the fingers up and down a little: at most this far
     readonly property real sway: drift * size * 0.9
     // Drawn for the left edge and mirrored for the right one: the arrow is told the other way there
@@ -68,6 +73,13 @@ Item {
 
     // The light's own colour at its brightest; on a light theme the accent is the dark one already
     readonly property color hot: Theme.isLightMode ? accent : Qt.tint(accent, Qt.rgba(1, 1, 1, 0.5))
+    // How light the tint is: glow.frag adds a light one to what is behind, where it deepens as it thins
+    readonly property real pale: ease(0.35, 0.75, 0.2126 * accent.r + 0.7152 * accent.g + 0.0722 * accent.b)
+    readonly property color deep: Qt.rgba(accent.r * (1 - pale * (1 - accent.r)), accent.g * (1 - pale * (1 - accent.g)), accent.b * (1 - pale * (1 - accent.b)), 1)
+    // This style's own knobs, 1 as designed
+    readonly property real glow: (tweaks.glow ?? 100) / 100
+    readonly property real spread: 0.5 + (tweaks.burst ?? 100) / 200
+    readonly property real reach: (tweaks.reach ?? 100) / 100
     // The orb's core
     readonly property real size: Math.round(Theme.buttonHeightM * 0.64 * sizeScale)
     // The way one reach of the fingers is on screen
@@ -93,8 +105,10 @@ Item {
     property real flare: 1
     // The share of the whole edge that is lit, and how far in the glow goes
     property real whole: lit ? 0.5 : 0
-    property real depth: (lit ? 34 : 14 + 14 * near) * sizeScale
-    property real halo: size * (lit ? 1.5 : 0.85 + 0.35 * near)
+    property real depth: (lit ? 34 : 14 + 14 * near) * sizeScale * reach
+    // The halo keeps clear of the core it is around
+    property real halo: size * (lit ? 1.5 : 0.85 + 0.35 * near) * (0.5 + reach / 2)
+    readonly property real core: phase === 2 ? size / 2 * (1 - ease(0, 0.22, u)) : size / 2 * (0.7 + 0.3 * Math.min(1, k * 2)) * (phase === 3 ? 1 - 0.5 * u : 1)
 
     function ease(a, b, x) {
         const y = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -129,8 +143,8 @@ Item {
         if (outcome === "back" || outcome === "forward") {
             phase = 2;
             if (!Theme.springMotionDisabled) {
-                burst.burst(44);
-                rim.burst(46);
+                burst.burst(Math.round(22 * (tweaks.burst ?? 100) / 50));
+                rim.burst(Math.round(23 * (tweaks.burst ?? 100) / 50));
             }
             blast.start();
         } else {
@@ -205,25 +219,31 @@ Item {
             size: bubble.size
             accent: bubble.accent
             onAccent: bubble.onAccent
+            stroke: bubble.stroke
+            fill: bubble.fillOpacity
         }
 
         ShaderEffect {
             readonly property size res: Qt.size(width, height)
             readonly property point orb: Qt.point(bubble.cx, height / 2 + bubble.sway)
             readonly property real litAt: height / 2 + bubble.sway
-            readonly property real edge: bubble.phase === 1 ? (bubble.lit ? 0.95 : 0.75) * Math.min(1, bubble.k * 3) : bubble.phase === 2 ? 0.95 * (1 - bubble.u) : 0.75 * bubble.near * (1 - bubble.u)
+            readonly property real edge: bubble.glow * (bubble.phase === 1 ? (bubble.lit ? 0.95 : 0.75) * Math.min(1, bubble.k * 3) : bubble.phase === 2 ? 0.95 * (1 - bubble.u) : 0.75 * bubble.near * (1 - bubble.u))
             readonly property real depth: bubble.depth
-            readonly property real reach: bubble.size * (1.4 + 3.2 * bubble.near)
+            readonly property real reach: bubble.size * (1.4 + 3.2 * bubble.near) * bubble.reach
             readonly property real whole: bubble.whole
-            readonly property real core: bubble.phase === 2 ? bubble.size / 2 * (1 - bubble.ease(0, 0.22, bubble.u)) : bubble.size / 2 * (0.7 + 0.3 * Math.min(1, bubble.k * 2)) * (bubble.phase === 3 ? 1 - 0.5 * bubble.u : 1)
+            readonly property real core: bubble.core
             readonly property real halo: bubble.halo * (bubble.phase === 2 ? 1 + 0.9 * bubble.u : 1)
-            readonly property real haloLit: bubble.phase === 2 ? 0.9 * Math.pow(1 - bubble.u, 3) : (bubble.lit ? 0.8 : 0.5) * (bubble.phase === 3 ? 1 - bubble.u : 1)
-            readonly property real ring: bubble.phase === 2 ? bubble.size * (0.5 + 3 * bubble.u) : bubble.size * (0.5 + 1.5 * bubble.flare)
+            readonly property real haloLit: bubble.glow * (bubble.phase === 2 ? 0.9 * Math.pow(1 - bubble.u, 3) : (bubble.lit ? 0.8 : 0.5) * (bubble.phase === 3 ? 1 - bubble.u : 1))
+            readonly property real ring: bubble.phase === 2 ? bubble.size * (0.5 + 3 * bubble.spread * bubble.u) : bubble.size * (0.5 + 1.5 * bubble.flare)
             readonly property real ringLit: bubble.phase === 2 ? 0.9 * (1 - bubble.u) : bubble.phase === 1 ? 0.8 * (1 - bubble.flare) : 0
             readonly property real run: bubble.phase === 2 ? bubble.u * height / 2 : 0
-            readonly property real runLit: bubble.phase === 2 ? (1 - bubble.u) * Math.min(1, bubble.u * 6) : 0
+            readonly property real runLit: bubble.glow * (bubble.phase === 2 ? (1 - bubble.u) * Math.min(1, bubble.u * 6) : 0)
             readonly property real dpr: Screen.devicePixelRatio
-            readonly property color tint: bubble.accent
+            readonly property real line: bubble.stroke
+            readonly property real rim: Math.max(1.5, 2 * bubble.stroke)
+            readonly property real fill: bubble.fillOpacity
+            readonly property real pale: bubble.pale
+            readonly property color tint: bubble.deep
             readonly property color hot: bubble.hot
 
             anchors.fill: parent
@@ -243,18 +263,19 @@ Item {
             color: bubble.hot
             colorVariation: 0.12
             alpha: 0.9
+            opacity: bubble.fillOpacity
         }
 
         // What the orb sheds as it goes: it drifts back to the edge
         Emitter {
             system: sparks
-            enabled: bubble.phase === 1 && bubble.k > 0.1 && !Theme.springMotionDisabled
+            enabled: bubble.phase === 1 && bubble.k > 0.1 && emitRate > 0 && !Theme.springMotionDisabled
             x: bubble.cx - 3
             y: stage.height / 2 + bubble.sway - 3
             width: 6
             height: 6
-            emitRate: bubble.lit ? 200 : 90
-            lifeSpan: Theme.expressiveDurations.expressiveSlowSpatial * 1.3
+            emitRate: (bubble.lit ? 2 : 0.9) * (bubble.tweaks.sparks ?? 100)
+            lifeSpan: Theme.expressiveDurations.expressiveSlowSpatial * 0.013 * (bubble.tweaks.trail ?? 100)
             lifeSpanVariation: lifeSpan * 0.4
             size: 11 * bubble.sizeScale
             sizeVariation: 5 * bubble.sizeScale
@@ -283,8 +304,8 @@ Item {
             velocity: AngleDirection {
                 angle: 0
                 angleVariation: 125
-                magnitude: 240 * bubble.sizeScale
-                magnitudeVariation: 170 * bubble.sizeScale
+                magnitude: 240 * bubble.sizeScale * bubble.spread
+                magnitudeVariation: 170 * bubble.sizeScale * bubble.spread
             }
         }
 

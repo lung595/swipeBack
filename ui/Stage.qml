@@ -41,33 +41,13 @@ Loader {
     readonly property bool shown: live || Number(item?.shown ?? 0) > 0.01
     readonly property real stageWidth: item?.stageWidth ?? 1
     readonly property real stageHeight: item?.stageHeight ?? 0
-    // The knobs the style draws itself, of "fillOpacity" and "blur". The others are done here,
-    // plainly, so each works in every style: all of it fades as one, and the blur is behind
-    // all it draws (what its children span, within its room).
+    // The knobs the style draws itself, of "fillOpacity" and "blur". Opacity is done here
+    // plainly for the others, all of it fading as one. Blur is not: only the style knows its
+    // shape (what its children span was a band the screen's height, blurred even with no bubble).
     readonly property var handles: item?.handles ?? []
-    property rect around: Qt.rect(0, 0, 0, 0)
-    readonly property rect blurRect: !blur || !item ? Qt.rect(0, 0, 0, 0) : handles.includes("blur") ? item.blurRect : around
-    readonly property real blurRadius: handles.includes("blur") ? item?.blurRadius ?? 0 : Math.min(around.width, around.height) / 2
-
-    // Not a binding: an item works out what its children span as it is first asked, and says
-    // so at once, which a binding takes for a loop
-    function span() {
-        if (!item)
-            return;
-        const c = item.childrenRect, x = Math.max(0, c.x), y = Math.max(0, c.y);
-        around = Qt.rect(x, y, Math.max(0, Math.min(width, c.x + c.width) - x), Math.max(0, Math.min(height, c.y + c.height) - y));
-    }
-
-    onWidthChanged: span()
-    onHeightChanged: span()
-
-    Connections {
-        target: stage.item
-
-        function onChildrenRectChanged() {
-            stage.span();
-        }
-    }
+    readonly property bool blurs: blur && shown && handles.includes("blur")
+    readonly property rect blurRect: blurs ? item.blurRect : Qt.rect(0, 0, 0, 0)
+    readonly property real blurRadius: blurs ? item.blurRadius ?? 0 : 0
 
     opacity: handles.includes("fillOpacity") ? 1 : fillOpacity
     // As one picture, or its parts would show through each other
@@ -95,6 +75,5 @@ Loader {
         };
         for (const key in inputs)
             item[key] = Qt.binding(inputs[key]);
-        span();
     }
 }

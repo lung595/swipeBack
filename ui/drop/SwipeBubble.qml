@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import qs.Common
 import qs.DCommon.Widgets
 import ".."
@@ -8,6 +9,9 @@ import ".."
 // the way gone (drop.frag). Once a release would act the neck breaks: the drop is free and
 // quivers. A release that acts sends it on into the screen while a ripple runs out along
 // the edge; one that does not, and the edge drinks it back.
+// Of the common knobs: the fill's opacity thins the liquid's body alone (its meniscus, its
+// glint and the arrow stay), the blur is behind the drop's body only, and the stroke is how
+// thick the film, the neck's last thread and the meniscus are.
 Item {
     id: bubble
 
@@ -31,7 +35,7 @@ Item {
     property color onTint: Theme.primaryText
     // How thick the lines are, 1 as designed (0.5 to 2.5)
     property real stroke: 1
-    // How opaque the fills are, 0.2 to 1 (ui/Stage.qml fades the whole unless handles has it)
+    // How opaque the fills are, 0.2 to 1: the liquid's body here
     property real fillOpacity: 1
     // The compositor blurs behind the bubble: a fill may want to let it through
     property bool blur: false
@@ -49,14 +53,22 @@ Item {
     // The window it needs at its edge: its whole height
     readonly property real stageWidth: Math.ceil(pull + size * 3.4)
     readonly property real stageHeight: 0
-    // The knobs this style draws itself, of "fillOpacity" and "blur"; ui/Stage.qml does the
-    // others plainly (all of it fades as one, the blur is behind all it draws)
-    readonly property var handles: []
+    // The common knobs this style draws itself (ui/Stage.qml then leaves them alone)
+    readonly property var handles: ["fillOpacity", "blur"]
     // The round rectangle to blur behind once "blur" is handled here, in this item's own
     // coordinates as drawn (mirrored too, if the style mirrors); no width: none. It never
     // fades: shrink it as the bubble leaves.
-    readonly property rect blurRect: Qt.rect(0, 0, 0, 0)
-    readonly property real blurRadius: 0
+    readonly property rect blurRect: !blur ? Qt.rect(0, 0, 0, 0) : reduceMotion ? Qt.rect(fromRight ? width - plain.blurRect.x - plain.blurRect.width : plain.blurRect.x, plain.blurRect.y, plain.blurRect.width, plain.blurRect.height) : blurRadius < 3 || cx + blurRadius < 2 ? Qt.rect(0, 0, 0, 0) : Qt.rect((fromRight ? width - cx : cx) - blurRadius, height / 2 + sway - blurRadius, blurRadius * 2, blurRadius * 2)
+    // A circle in the drop's body, its hard edge under the meniscus; Plain.qml's own disc
+    // with motion reduced. Nothing once the drop is mostly gone or back in the edge.
+    readonly property real blurRadius: reduceMotion ? plain.blurRadius : phase === 0 ? 0 : Math.min(rx, ry) - Math.max(1, meniscus / 2)
+
+    // The style's own knobs, scaled: 1 is as designed, but for the relief (0: flat)
+    readonly property real thick: Math.pow(2, ((tweaks.viscosity ?? 50) - 50) / 25)
+    readonly property real neckScale: (tweaks.neck ?? 100) / 100
+    readonly property real rippleScale: (tweaks.ripple ?? 100) / 100
+    readonly property real gloss: (tweaks.gloss ?? 100) / 100
+    readonly property real relief: (tweaks.relief ?? 50) / 100
 
     readonly property color accent: tint
     readonly property color onAccent: onTint
@@ -90,9 +102,18 @@ Item {
     // The neck holds (1) or is broken (0)
     property real hold: free ? 0 : 1
     // Half the neck's thickness: it thins with the way gone, down to a thread at the reach
-    readonly property real neck: size * 0.3 * (1 - ease(0.35, 1, k)) + 1.5 * sizeScale
+    readonly property real neck: (size * 0.3 * (1 - ease(0.35, 1, k)) + 1.5 * sizeScale * stroke) * neckScale
+    // The liquid's skin, which stays dense when its body is seen through
+    readonly property real meniscus: (1 + 2 * stroke) * sizeScale
+    // The drop's half-axes: wider then taller as it quivers, long as it is drawn
+    readonly property real rx: Math.max(1, r * (1 + quiver.value + drawn))
+    readonly property real ry: Math.max(1, r * (1 - quiver.value - drawn * 0.45))
+    // On a body seen through the arrow is of the liquid's colour, haloed in onTint, which is
+    // made for a full one: one of the two reads on whatever is behind
+    readonly property real full: ease(0.45, 0.7, fillOpacity)
+    readonly property color ink: Qt.rgba(tint.r + (onTint.r - tint.r) * full, tint.g + (onTint.g - tint.g) * full, tint.b + (onTint.b - tint.b) * full, 1)
     // The air between the edge's swell and the drop, which the neck has to cross
-    readonly property real gap: Math.max(0, cx - r - 3 * sizeScale - bulge)
+    readonly property real gap: Math.max(0, cx - r - 3 * sizeScale * stroke - bulge)
     // The edge's swell toward the drop, and its gulp as it drinks it back
     property real bulge: free || phase === 2 ? 0 : Math.max(0, Math.min(size * 0.5, cx * 0.4 + size * 0.15)) + (phase === 3 ? size * 0.35 * Math.sin(Math.PI * ease(0.55, 1, u)) : 0)
 
@@ -157,13 +178,13 @@ Item {
         Motion.Spatial {}
     }
 
-    // Thick: it follows late and never overshoots
+    // Thick: it follows late and never overshoots (thinned right down, it wobbles a little)
     SpringMotion {
         id: follow
 
         enabled: !Theme.springMotionDisabled && !bubble.reduceMotion
-        stiffness: Theme.springPreset("slowSpatial", Theme.currentAnimationBaseDuration).stiffness
-        damping: Theme.springPreset("slowSpatial", Theme.currentAnimationBaseDuration).damping * 1.3
+        stiffness: Theme.springPreset("slowSpatial", Theme.currentAnimationBaseDuration).stiffness / bubble.thick
+        damping: Theme.springPreset("slowSpatial", Theme.currentAnimationBaseDuration).damping * (0.9 + 0.008 * (bubble.tweaks.viscosity ?? 50)) / Math.sqrt(bubble.thick)
         positionEpsilon: 0.1
         velocityEpsilon: 2
     }
@@ -174,7 +195,7 @@ Item {
 
         enabled: !Theme.springMotionDisabled && !bubble.reduceMotion
         stiffness: Theme.springPreset("default", Theme.currentAnimationBaseDuration).stiffness
-        damping: Theme.springPreset("default", Theme.currentAnimationBaseDuration).damping * 0.3
+        damping: Theme.springPreset("default", Theme.currentAnimationBaseDuration).damping * 0.3 * Math.pow(bubble.thick, 0.66)
         positionEpsilon: 0.004
         velocityEpsilon: 0.05
     }
@@ -197,7 +218,7 @@ Item {
         property: "u"
         from: 0
         to: 1
-        duration: Theme.expressiveDurations.expressiveSlowSpatial * 1.3
+        duration: Theme.expressiveDurations.expressiveSlowSpatial * 1.3 * Math.pow(bubble.thick, 0.35)
         onFinished: bubble.phase = 0
     }
 
@@ -222,6 +243,8 @@ Item {
             size: bubble.size
             accent: bubble.accent
             onAccent: bubble.onAccent
+            stroke: bubble.stroke
+            fill: bubble.fillOpacity
         }
 
         ShaderEffect {
@@ -229,16 +252,21 @@ Item {
             readonly property point drop: Qt.point(bubble.cx, height / 2 + bubble.sway)
             // The edge's swell follows the drop late: the neck slants
             readonly property real swellAt: height / 2 + bubble.sway * 0.55
-            readonly property point radii: Qt.point(Math.max(1, bubble.r * (1 + quiver.value + bubble.drawn)), Math.max(1, bubble.r * (1 - quiver.value - bubble.drawn * 0.45)))
+            readonly property point radii: Qt.point(bubble.rx, bubble.ry)
             // The wet of the edge: there as soon as the fingers are, gone last
-            readonly property real film: 3 * bubble.sizeScale * (bubble.phase === 1 ? Math.min(1, bubble.k * 6) : 1 - bubble.ease(0.7, 1, bubble.u))
+            readonly property real film: 3 * bubble.sizeScale * bubble.stroke * (bubble.phase === 1 ? Math.min(1, bubble.k * 6) : 1 - bubble.ease(0.7, 1, bubble.u))
             readonly property real bulge: bubble.bulge
             readonly property real spread: bubble.size * 0.8
             // How far the two reach for each other: twice the gap is where they just touch
             readonly property real goo: bubble.hold * (2 * bubble.gap + 4 * bubble.neck)
             readonly property real ripple: bubble.phase === 2 ? bubble.u * height / 2 : 0
-            readonly property real rippleHigh: bubble.phase === 2 ? 7 * bubble.sizeScale * (1 - bubble.u) * Math.min(1, bubble.u * 8) : 0
+            readonly property real rippleHigh: bubble.phase === 2 ? 7 * bubble.sizeScale * bubble.rippleScale * (1 - bubble.u) * Math.min(1, bubble.u * 8) : 0
             readonly property real dpr: Screen.devicePixelRatio
+            readonly property real fill: bubble.fillOpacity
+            readonly property real line: bubble.meniscus
+            readonly property real gloss: bubble.gloss
+            readonly property real depth: bubble.relief
+            readonly property real lens: bubble.reduceMotion ? 0 : bubble.blurRect.width / 2
             readonly property color tint: bubble.accent
             readonly property color shine: "white"
 
@@ -254,7 +282,15 @@ Item {
             visible: !bubble.reduceMotion
             name: bubble.glyph
             size: bubble.r * 0.92
-            color: bubble.onAccent
+            color: bubble.ink
+            layer.enabled: bubble.full < 1 && visible
+            layer.effect: MultiEffect {
+                shadowEnabled: true
+                shadowColor: bubble.onAccent
+                shadowOpacity: 1 - bubble.full
+                shadowBlur: 0.3
+                blurMax: 8
+            }
             opacity: bubble.phase === 1 ? 1 : bubble.phase === 2 ? 1 - bubble.ease(0.3, 0.8, bubble.u) : 1 - bubble.u
         }
     }

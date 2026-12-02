@@ -32,13 +32,13 @@ Item {
     property color onTint: Theme.primaryText
     // How thick the lines are, 1 as designed (0.5 to 2.5)
     property real stroke: 1
-    // How opaque the fills are, 0.2 to 1 (ui/Stage.qml fades the whole unless handles has it)
+    // How opaque the fill is, 0.2 to 1: the shape alone, the ring and the arrow stay whole
     property real fillOpacity: 1
-    // The compositor blurs behind the bubble: a fill may want to let it through
+    // The compositor blurs behind the bubble, within blurRect
     property bool blur: false
     // This style's own knobs (Knobs.js), { key: value }, every key there under ui/Stage.qml
     property var tweaks: ({})
-    // No spring, turn or pop: the bubble slides and fills, nothing more
+    // No slide, turn or pop: it stands at its edge, fades and fills, as ui/Plain.qml does
     property bool reduceMotion: false
     // How far the fingers wandered up (-) or down (+) since the swipe began, -1..1: a light
     // follow, as libinput keeps the swipe itself level
@@ -57,36 +57,54 @@ Item {
     // The overlay window it asks for at its edge: room to come in and to follow the drift
     readonly property real stageWidth: size * 1.5 + Theme.spacingS
     readonly property real stageHeight: size * 4
-    // The knobs this style draws itself, of "fillOpacity" and "blur"; ui/Stage.qml does the
-    // others plainly (all of it fades as one, the blur is behind all it draws)
-    readonly property var handles: []
-    // The round rectangle to blur behind once "blur" is handled here, in this item's own
-    // coordinates as drawn (mirrored too, if the style mirrors); no width: none. It never
-    // fades: shrink it as the bubble leaves.
-    readonly property rect blurRect: Qt.rect(0, 0, 0, 0)
-    readonly property real blurRadius: 0
+    // Both common knobs are drawn here: the opacity on the shape alone, the blur within it
+    readonly property var handles: ["fillOpacity", "blur"]
+    // The blur's edge is hard and never fades: a disc inside the shape's hollows, a little
+    // in from its edge, closing as the bubble fades
+    readonly property real hollow: Math.min(...shape.toProfile)
+    readonly property real blurRadius: Math.floor(Math.max(0, (0.5 + (hollow - 0.5) * shape.clampedProgress) * size * shape.scale - 1.5) * holder.opacity)
+    readonly property rect blurRect: blurRadius < 2 ? Qt.rect(0, 0, 0, 0) : Qt.rect(Math.round(holder.x + size / 2) - blurRadius, Math.round(holder.y + size / 2) - blurRadius, blurRadius * 2, blurRadius * 2)
 
     anchors.fill: parent
 
-    // 0 to 1 on screen; eased when the fingers leave, to the spot they left it at while on
-    property real shown: live ? 1 - Math.pow(1 - Math.min(1, t), 2) : 0
+    // 0 to 1 on screen: where the fingers have it while they are on, then `leave` takes it out
+    property real shown: 0
+    readonly property real reached: 1 - Math.pow(1 - Math.min(1, t), 2)
 
     onTChanged: if (live)
         kept = t
-    Behavior on shown {
-        enabled: !bubble.live
-        NumberAnimation {
-            duration: bubble.reduceMotion ? Theme.expressiveDurations.expressiveEffects : Theme.expressiveDurations.expressiveDefaultSpatial
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: bubble.reduceMotion ? Theme.expressiveCurves.expressiveEffects : Theme.expressiveCurves.expressiveDefaultSpatial
-        }
+    onReachedChanged: if (live)
+        shown = reached
+    // Not a Behavior switched on by live: its switch and the value it guards change at once,
+    // in no told order, and the exit was lost
+    onLiveChanged: {
+        leave.stop();
+        if (live)
+            shown = reached;
+        else
+            leave.start();
+    }
+
+    NumberAnimation {
+        id: leave
+
+        target: bubble
+        property: "shown"
+        to: 0
+        duration: bubble.reduceMotion ? Theme.expressiveDurations.expressiveEffects : Theme.expressiveDurations.expressiveDefaultSpatial
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: bubble.reduceMotion ? Theme.expressiveCurves.expressiveEffects : Theme.expressiveCurves.expressiveDefaultSpatial
     }
 
     Item {
+        id: holder
+
+        // In from its edge with the fingers, a little slower than they go
+        readonly property real inWay: (bubble.reduceMotion ? 1 : bubble.shown) * (bubble.size + Theme.spacingS)
+
         width: bubble.size
         height: bubble.size
-        // In from its edge with the fingers, a little slower than they go
-        x: bubble.fromRight ? parent.width - bubble.shown * (bubble.size + Theme.spacingS) : -bubble.size + bubble.shown * (bubble.size + Theme.spacingS)
+        x: bubble.fromRight ? parent.width - inWay : -bubble.size + inWay
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: bubble.drift * bubble.size
         visible: bubble.shown > 0.01
@@ -99,12 +117,13 @@ Item {
             width: bubble.size
             height: width
             fromShape: "circle"
-            toShape: "cookie9"
-            // The cookie shows its scallops only at the end, so the turn says "it will go"
+            toShape: bubble.tweaks.shape
+            // The shape shows its scallops only at the end, so the turn says "it will go"
             progress: bubble.reduceMotion ? 0 : bubble.lit ? 1 : Math.pow(Math.min(1, bubble.k), 3) * 0.35
             color: bubble.lit ? bubble.accent : Theme.surfaceContainerHighest
-            rotation: bubble.reduceMotion ? 0 : Math.min(1, bubble.k) * 40 + (bubble.lit ? 20 : 0)
-            scale: bubble.reduceMotion ? 1 : bubble.lit ? 1.08 : 0.7 + 0.3 * Math.min(1, bubble.k)
+            opacity: bubble.fillOpacity
+            rotation: bubble.reduceMotion ? 0 : (Math.min(1, bubble.k) + (bubble.lit ? 0.5 : 0)) * bubble.tweaks.turn
+            scale: bubble.reduceMotion ? 1 : bubble.lit ? 1 + 0.08 * bubble.tweaks.pop / 100 : 0.7 + 0.3 * Math.min(1, bubble.k)
 
             Behavior on progress {
                 enabled: !bubble.reduceMotion
@@ -125,11 +144,14 @@ Item {
 
         DRingGauge {
             anchors.centerIn: parent
-            width: bubble.size * 0.86
+            // A thicker line grows as much outwards as inwards, off the arrow
+            width: Math.min(bubble.size, bubble.size * 0.86 + strokeWidth - 1.5)
             height: width
-            strokeWidth: 1.5
+            strokeWidth: 1.5 * bubble.stroke
             value: Math.min(1, bubble.k)
+            animated: !bubble.reduceMotion
             ringColor: bubble.tint
+            visible: bubble.tweaks.ring
             opacity: bubble.lit ? 0 : 1
 
             Behavior on opacity {
@@ -141,7 +163,9 @@ Item {
             anchors.centerIn: parent
             name: bubble.forward ? "arrow_forward" : "arrow_back"
             size: Theme.iconSizeSmall * bubble.sizeScale
-            color: bubble.lit ? bubble.onTint : Theme.surfaceText
+            weight: Math.max(200, Math.min(700, Math.round(400 * bubble.stroke)))
+            // On a fill mostly seen through, the colour made to be read on the tint no longer is
+            color: bubble.lit && bubble.fillOpacity >= 0.5 ? bubble.onTint : Theme.surfaceText
 
             Behavior on color {
                 Motion.Tint {}
