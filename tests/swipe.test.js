@@ -1,5 +1,6 @@
 // core/Swipe.js on what `libinput debug-events` really printed (tests/fixtures, recorded on
-// libinput 1.32 from a scripted virtual touchpad: the file name tells the fingers' path).
+// libinput 1.32 from a scripted virtual touchpad, diagonal.txt and quick.txt from real fingers: the file name
+// tells the fingers' path).
 // Run: gjs tests/swipe.test.js (or sh tests/run.sh)
 const GLib = imports.gi.GLib;
 const here = GLib.path_get_dirname(GLib.canonicalize_filename(imports.system.programPath, GLib.get_current_dir()));
@@ -7,7 +8,7 @@ const read = path => new TextDecoder().decode(GLib.file_get_contents(path)[1]);
 
 // A QML ".pragma library" file is plain JS once the pragma is gone
 const Swipe = new Function(read(here + "/../core/Swipe.js").replace(".pragma library", "")
-    + "; return { perMm, parse, fresh, feed, skips };")();
+    + "; return { perMm, parse, fresh, feed, skips, allows, act };")();
 
 let count = 0, failures = 0;
 function eq(what, got, expected) {
@@ -20,14 +21,14 @@ function eq(what, got, expected) {
 
 // Every line of a recording through the swipe: how it ended, and the furthest it showed in mm
 // (a millimetre or so under the path: libinput and the lock each keep the very start)
-function replay(name, reachMm) {
+function replay(name, reachMm, tune) {
     const s = Swipe.fresh();
     let end = "", far = 0;
     for (const line of read(here + "/fixtures/" + name + ".txt").split("\n")) {
         const ev = Swipe.parse(line);
         if (!ev)
             continue;
-        end = Swipe.feed(s, ev, reachMm * Swipe.perMm);
+        end = Swipe.feed(s, ev, reachMm * Swipe.perMm, tune);
         far = Math.max(far, Math.abs(s.x));
     }
     return [end, Math.round(far / Swipe.perMm)];
@@ -51,13 +52,24 @@ eq("35 mm to the left goes forward", replay("left", 30), ["forward", 34]);
 eq("a scroll down is a scroll", replay("vertical", 30), ["none", 0]);
 eq("12 mm is too short", replay("short", 30), ["none", 10]);
 eq("a 22 mm flick makes it on its speed", replay("flick", 30), ["back", 18]);
-eq("... but not past a longer reach", replay("flick", 45)[0], "none");
+eq("... but not at the longest reach, that wants 300 mm/s", replay("flick", 60)[0], "none");
+eq("a quick 24 mm swipe goes, however slow its last event (real fingers)", replay("quick", 30), ["forward", 24]);
 eq("35 mm out and 30 back does nothing", replay("turnback", 30), ["none", 34]);
 eq("a scroll that turns sideways stays a scroll", replay("down-then-right", 30), ["none", 0]);
 eq("35 mm, a rest, then up: back", replay("held", 30), ["back", 34]);
 eq("27 mm and a rest: the speed is gone with the rest", replay("held-short", 30), ["none", 26]);
 eq("the same 27 mm is enough for a 25 mm reach", replay("held-short", 25)[0], "back");
 eq("a slanted swipe is still sideways", replay("slant", 30), ["back", 34]);
+eq("a stroke 34° off level, scrolling a list, stays a scroll (real fingers)", replay("diagonal", 30), ["none", 0]);
+
+// --- the gesture settings ----------------------------------------------------------
+eq("angle loose: the same 34° stroke is a swipe", replay("diagonal", 30, { angle: "loose" })[0], "back");
+eq("angle strict: a level swipe still goes", replay("slant", 30, { angle: "strict" })[0], "back");
+eq("flick off: the 18 mm flick and the quick 24 mm swipe do nothing", [replay("flick", 30, { flick: "off" })[0], replay("quick", 30, { flick: "off" })[0]], ["none", "none"]);
+eq("flick off: the full reach still goes", replay("right", 30, { flick: "off" })[0], "back");
+eq("flick strong: the 18 mm flick makes it past a 60 mm reach", replay("flick", 60, { flick: "strong" })[0], "back");
+eq("flick strong: a slow 10 mm stays nothing", replay("short", 30, { flick: "strong" })[0], "none");
+eq("an unknown setting value is normal", replay("diagonal", 30, { angle: "wild", flick: "wild" })[0], "none");
 
 // --- the state ---------------------------------------------------------------------
 const s = Swipe.fresh();
@@ -70,6 +82,15 @@ eq("fingers up with nothing before", Swipe.feed(Swipe.fresh(), { t: 2, dx: 0, dy
 // --- apps left alone ---------------------------------------------------------------
 eq("skips: a part of the app id, any case", [Swipe.skips("LibreWolf", "librewolf"), Swipe.skips("io.gitlab.librewolf-community", "gimp, librewolf")], [true, true]);
 eq("skips: others, an empty list, no window", [Swipe.skips("kitty", "librewolf"), Swipe.skips("kitty", " , "), Swipe.skips("", "librewolf")], [false, false, false]);
+
+eq("allows: all but the excluded", [Swipe.allows("kitty", "all", "librewolf", ""), Swipe.allows("librewolf", "all", "librewolf", "kitty")], [true, false]);
+eq("allows: only the listed, never a shell panel", [Swipe.allows("kitty", "only", "", "kitty"), Swipe.allows("foot", "only", "", "kitty"), Swipe.allows("", "only", "", "kitty")], [true, false, false]);
+
+// --- what an end stands for --------------------------------------------------------
+eq("act: as is", [Swipe.act("back", false, true), Swipe.act("forward", false, true)], ["back", "forward"]);
+eq("act: inverted", [Swipe.act("back", true, true), Swipe.act("forward", true, true)], ["forward", "back"]);
+eq("act: forward off drops forward only", [Swipe.act("forward", false, false), Swipe.act("back", true, false), Swipe.act("forward", true, false)], ["none", "none", "back"]);
+eq("act: nothing stays nothing", [Swipe.act("", true, true), Swipe.act("none", true, true)], ["", "none"]);
 
 print(failures ? failures + "/" + count + " failed" : count + " tests passed");
 imports.system.exit(failures ? 1 : 0);

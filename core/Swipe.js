@@ -9,6 +9,12 @@
 const perMm = 10;
 // The travel that tells a sideways gesture from a scroll, in those units
 const start = 12;
+// How level a sideways start must be, the "angle" setting: dy × this ≥ dx is a scroll
+// (strict 18°, normal 27°, loose 45°)
+const ANGLE = { strict: 3, normal: 2, loose: 1 };
+// A quick flick, the "flick" setting: the share of the reach it needs, at a speed that would
+// cover the whole reach within this many seconds
+const FLICK = { off: null, normal: { part: 1 / 4, within: 0.2 }, strong: { part: 1 / 6, within: 0.3 } };
 
 // A finger-scroll line as { t, dx, dy, stop }: seconds since libinput started, the fingers'
 // way (+ right, + down: this reader leaves natural scrolling off), stop once they left.
@@ -21,36 +27,60 @@ function parse(line) {
     return { t: Number(m[1]), dx: dx, dy: dy, stop: dx === 0 && dy === 0 };
 }
 
+// The stretch of time, in s, the fingers' speed is taken over: one event's alone jitters, as
+// libinput's come at uneven times (a real 270 mm/s flick read as 6 mm/s on its last event)
+const span = 0.05;
+
 // x: how far the fingers went, + to the right; lock: 1 once the gesture is sideways, -1 once
-// it is a scroll, 0 before it is told; speed: the last event's, units/s; at: its time
+// it is a scroll, 0 before it is told; trail: { t, x } of the last events, the first of them
+// `span` before the last when the gesture is that long
 function fresh() {
-    return { x: 0, lock: 0, seen: 0, speed: 0, at: -1 };
+    return { x: 0, lock: 0, seen: 0, trail: [] };
+}
+
+// The fingers' speed the way they went, units/s, as they leave at time t: 0 if they rested
+// before (a pause takes the flick out), below 0 if they were turning back
+function speed(s, t) {
+    const a = s.trail[0], b = s.trail[s.trail.length - 1];
+    if (!b || t - b.t > 0.1 || b.t === a.t)
+        return 0;
+    return (b.x - a.x) / (b.t - a.t) * Math.sign(s.x);
+}
+
+// A release at time t would act: the fingers went the reach, or (FLICK.normal) a quarter of
+// it at a speed that would cover it all in 0.2 s: a quick swipe is a meant one, a slow short
+// one a hesitation. The bubble's armed look while they are on, feed's verdict once they left.
+// tune: { flick, angle } as the settings name them, each "normal" when left out.
+function ready(s, t, reach, tune) {
+    const flick = FLICK[tune?.flick] !== undefined ? FLICK[tune.flick] : FLICK.normal;
+    const v = speed(s, t), far = Math.abs(s.x);
+    const quick = flick !== null && far >= reach * flick.part && v >= reach / flick.within;
+    return s.lock === 1 && s.x !== 0 && v >= 0 && (far >= reach || quick);
 }
 
 // Takes one event into the state. "" while the fingers are on; once they left, "back",
 // "forward", or "none" (too short, turning back, or a scroll), and the state is fresh again.
-// A quick flick counts too (Firefox's SwipeTracker: way gone + 0.05 s of speed past the reach).
-function feed(s, ev, reach) {
+function feed(s, ev, reach, tune) {
     if (ev.stop) {
-        const way = Math.sign(s.x);
-        // Fingers that rested before they left have no speed any more
-        const speed = ev.t - s.at > 0.1 ? 0 : s.speed * way;
-        const go = s.lock === 1 && way !== 0 && speed >= 0 && Math.abs(s.x) + 0.05 * speed >= reach;
+        const go = ready(s, ev.t, reach, tune), way = Math.sign(s.x);
         Object.assign(s, fresh());
         return go ? (way > 0 ? "back" : "forward") : "none";
     }
     if (s.lock === 0) {
         s.seen += Math.abs(ev.dx) + Math.abs(ev.dy);
-        if (Math.abs(ev.dy) >= Math.abs(ev.dx))
+        // Sideways is within 27° of level by default: a scroll down a list often starts slanted
+        // (real fingers, tests/fixtures/diagonal.txt), and libinput sends a level swipe with dy 0
+        if ((ANGLE[tune?.angle] ?? ANGLE.normal) * Math.abs(ev.dy) >= Math.abs(ev.dx))
             s.lock = -1;
         else if (s.seen > start)
             s.lock = 1;
     }
     if (s.lock !== 1)
         return "";
-    s.speed = s.at >= 0 ? ev.dx / Math.max(0.008, ev.t - s.at) : 0;
-    s.at = ev.t;
     s.x += ev.dx;
+    s.trail.push({ t: ev.t, x: s.x });
+    while (s.trail.length > 2 && ev.t - s.trail[1].t >= span)
+        s.trail.shift();
     return "";
 }
 
@@ -59,4 +89,19 @@ function feed(s, ev, reach) {
 function skips(appId, list) {
     const id = appId.toLowerCase();
     return id !== "" && list.toLowerCase().split(/[\s,]+/).some(part => part !== "" && id.includes(part));
+}
+
+// The swipe may act over the focused app: mode "only" takes the apps of `only` alone (no
+// window, a shell panel, is none of them), any other mode all but those of `excluded`
+function allows(appId, mode, excluded, only) {
+    return mode === "only" ? skips(appId, only) : !skips(appId, excluded);
+}
+
+// What a swipe's end stands for with the user's settings: back and forward swapped when
+// inverted, forward dropped when it is turned off. "" and "none" stay as they are.
+function act(end, invert, forward) {
+    if (end !== "back" && end !== "forward")
+        return end;
+    const a = invert === (end === "back") ? "forward" : "back";
+    return a === "forward" && !forward ? "none" : a;
 }

@@ -1,0 +1,160 @@
+import QtQuick
+import qs.Common
+import qs.DCommon.Widgets
+
+// The left rail: 160 x 40 entries (logo + name) with 8 px at each side. The open section is
+// marked by a short primary bar that slides to its entry: a one-shot transition, nothing runs
+// at rest. Reduce motion: the bar is simply at its place and fades in.
+// Copied from Sands (lung595/Sands, same author, MIT), its heap of sand made a plain bar.
+Item {
+    id: root
+
+    // [{id, label}] in rail order
+    required property var sections
+    property string current: ""
+    signal picked(string id)
+
+    readonly property int entryHeight: 40
+    readonly property int entryStep: 44
+    readonly property int currentIndex: sections.findIndex(s => s.id === current)
+
+    implicitHeight: column.height
+
+    // Keyboard: Up and Down open the neighbour section and move the focus to it
+    function step(delta) {
+        const next = currentIndex + delta;
+        if (next < 0 || next >= sections.length)
+            return;
+        picked(sections[next].id);
+        repeater.itemAt(next).forceActiveFocus();
+    }
+
+    Column {
+        id: column
+        x: 8
+        width: 160
+        spacing: root.entryStep - root.entryHeight
+
+        Repeater {
+            id: repeater
+            model: root.sections
+
+            delegate: Rectangle {
+                id: entry
+
+                required property var modelData
+                readonly property bool open: modelData.id === root.current
+
+                width: 160
+                height: root.entryHeight
+                radius: Theme.cornerRadius
+                color: open ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.12) : (tap.pressed ? Theme.surfaceContainerHighest : (hover.hovered ? Theme.surfaceContainerHigh : "transparent"))
+                objectName: "control"
+                // Tab reaches the rail once (the open entry), arrows move inside it
+                activeFocusOnTab: open
+                Keys.onUpPressed: root.step(-1)
+                Keys.onDownPressed: root.step(1)
+                Keys.onReturnPressed: root.picked(modelData.id)
+                Keys.onEnterPressed: root.picked(modelData.id)
+                Keys.onSpacePressed: root.picked(modelData.id)
+
+                Behavior on color {
+                    enabled: !SettingsData.reduceMotion
+                    ColorAnimation {
+                        duration: tap.pressed ? 80 : (hover.hovered ? 150 : 50)
+                    }
+                }
+
+                HoverHandler {
+                    id: hover
+                }
+                TapHandler {
+                    id: tap
+                    onTapped: root.picked(entry.modelData.id)
+                }
+
+                SectionLogo {
+                    id: logo
+                    sectionId: entry.modelData.id
+                    size: 20
+                    x: 12
+                    // Lifts 2 px on hover (150 ms in, 80 ms out); still under Reduce motion
+                    y: (parent.height - height) / 2 - (hover.hovered && !SettingsData.reduceMotion ? 2 : 0)
+                    Behavior on y {
+                        enabled: !SettingsData.reduceMotion
+                        NumberAnimation {
+                            duration: hover.hovered ? 150 : 80
+                        }
+                    }
+                    color: entry.open ? Theme.primary : (hover.hovered ? Theme.surfaceText : Theme.surfaceVariantText)
+                }
+
+                StyledText {
+                    anchors.left: logo.right
+                    anchors.leftMargin: Theme.spacingS
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.spacingS
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: entry.modelData.label
+                    font.pixelSize: Theme.fontSizeMedium
+                    font.weight: entry.open ? Font.DemiBold : Font.Normal
+                    color: entry.open ? Theme.surfaceText : Theme.surfaceVariantText
+                    elide: Text.ElideRight
+                    wrapMode: Text.NoWrap
+                }
+
+                // Focus ring, drawn inside the entry so the column never clips it
+                FocusRing {
+                    anchors.margins: 0
+                    radius: parent.radius
+                    border.color: Theme.primary
+                    visible: entry.activeFocus
+                }
+            }
+        }
+    }
+
+    // The marker: one bar for the whole rail, travelling by y only
+    Rectangle {
+        id: marker
+        x: 8
+        y: Math.max(0, root.currentIndex) * root.entryStep + (root.entryHeight - height) / 2
+        width: 3
+        height: 20
+        radius: 1.5
+        color: Theme.primary
+        opacity: root.currentIndex >= 0 ? 1 : 0
+
+        Behavior on y {
+            enabled: !SettingsData.reduceMotion
+            NumberAnimation {
+                duration: 240
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
+            }
+        }
+
+        // Reduce motion: one fade on every change of section; nothing runs afterwards
+        Connections {
+            function onCurrentChanged() {
+                if (SettingsData.reduceMotion)
+                    fadeIn.restart();
+            }
+            target: root
+        }
+        SequentialAnimation {
+            id: fadeIn
+            PropertyAction {
+                target: marker
+                property: "opacity"
+                value: 0
+            }
+            NumberAnimation {
+                target: marker
+                property: "opacity"
+                to: 1
+                duration: 150
+            }
+        }
+    }
+}
