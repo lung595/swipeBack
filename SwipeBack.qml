@@ -225,6 +225,7 @@ PluginComponent {
                 reading: reader.running,
                 buttons: injector.running,
                 focused: root.win?.appId ?? "",
+                shell: root.shellTakes,
                 rehearsal: root.rehearsal,
                 style: edge.stage.style,
                 drawn: edge.stage.status === Loader.Ready,
