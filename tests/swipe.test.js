@@ -86,6 +86,26 @@ eq("skips: others, an empty list, no window", [Swipe.skips("kitty", "librewolf")
 eq("allows: all but the excluded, no app (desktop, shell menu) only where a plugin takes the side buttons", [Swipe.allows("kitty", "all", "librewolf", ""), Swipe.allows("librewolf", "all", "librewolf", "kitty"), Swipe.allows("", "all", "", ""), Swipe.allows("", "all", "", "", true), Swipe.allows("", "only", "", "kitty", true)], [true, false, false, true, false]);
 eq("allows: only the listed, never a shell panel", [Swipe.allows("kitty", "only", "", "kitty"), Swipe.allows("foot", "only", "", "kitty"), Swipe.allows("", "only", "", "kitty")], [true, false, false]);
 
+// Every mode ("wild": an unknown one, read as "all") with shell true, false and left out, kitty
+// listed in only and librewolf excluded. With no app it goes only when shell is true, never in "only";
+// a focused app does not care about shell, so an excluded one stays excluded
+const modes = ["all", "only", "wild"];
+const grid = appId => modes.map(mode => [true, false, undefined].map(shell => Swipe.allows(appId, mode, "librewolf", "kitty", shell)));
+eq("allows grid: no app", grid(""), [[true, false, false], [false, false, false], [true, false, false]]);
+eq("allows grid: kitty, listed and not excluded", grid("kitty"), [[true, true, true], [true, true, true], [true, true, true]]);
+eq("allows grid: librewolf, excluded and not listed", grid("librewolf"), [[false, false, false], [false, false, false], [false, false, false]]);
+
+// SwipeBack.qml: shellTakes from every plugin daemon's takesSideButtons, and paused hands it to
+// allows(). Each expression is taken from the file as written and run on stand-ins.
+const daemon = read(here + "/../SwipeBack.qml");
+const expr = name => (daemon.match(new RegExp("readonly property bool " + name + ": (.+)")) ?? [])[1] ?? "false";
+const shellTakes = new Function("PluginService", "return " + expr("shellTakes"));
+eq("shellTakes: true when one daemon takes the side buttons", shellTakes({ pluginDaemonInstances: { swipeBack: {}, shelf: { takesSideButtons: true } } }), true);
+eq("shellTakes: false when none does, or not as a true bool", [{ shelf: { takesSideButtons: false } }, { shelf: { takesSideButtons: "yes" } }, { shelf: null, other: {} }, {}, undefined].map(d => shellTakes({ pluginDaemonInstances: d })), [false, false, false, false, false]);
+const paused = new Function("active", "pauseFullscreen", "win", "appMode", "excluded", "onlyApps", "shellTakes", "Swipe", "return " + expr("paused"));
+eq("paused: no focused app goes on only while a daemon takes the side buttons", [paused(true, true, null, "all", "", "", true, Swipe), paused(true, true, null, "all", "", "", false, Swipe), paused(true, true, null, "only", "", "kitty", true, Swipe)], [false, true, true]);
+eq("paused: shellTakes leaves a focused app as it was", [paused(true, true, { appId: "librewolf" }, "all", "librewolf", "", true, Swipe), paused(true, true, { appId: "kitty" }, "all", "librewolf", "", false, Swipe)], [true, false]);
+
 // --- what an end stands for --------------------------------------------------------
 eq("act: as is", [Swipe.act("back", false, true), Swipe.act("forward", false, true)], ["back", "forward"]);
 eq("act: inverted", [Swipe.act("back", true, true), Swipe.act("forward", true, true)], ["forward", "back"]);

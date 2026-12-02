@@ -1,0 +1,3 @@
+module qs.DCommon.Widgets
+DRingGauge 1.0 DRingGauge.qml
+DIcon 1.0 DIcon.qml

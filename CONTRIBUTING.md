@@ -33,7 +33,7 @@ dms ipc call swipeBack status      # JSON: on, paused, touchpad read, buttons re
 libinput debug-events --device /dev/input/eventN   # the lines SwipeBack.qml reads; save some as a test fixture
 ```
 
-You need Dux Modular Shell 2.1.0 or newer, `gjs` for the unit tests, Python 3 for the finger reader's test, and `qsb-qt6` to rebuild a shader.
+You need Dux Modular Shell 2.1.0 or newer, `gjs` for the unit tests, Python 3 for the finger reader's test, `qml-qt6` for the QML test, and `qsb-qt6` to rebuild a shader.
 
 ## Architecture
 
@@ -74,7 +74,7 @@ ui/
   <style>/Knobs.js          its own knobs
   <style>/*.frag(.qsb)      its shader, when it has one
 components/settings/        the settings page (rail, search, rows, preview, report)
-tests/                      gjs and Python tests, recorded libinput fixtures
+tests/                      gjs and Python tests, recorded libinput fixtures, QML tests in qml/
 ```
 
 ## Bubble styles
@@ -135,7 +135,7 @@ readonly property bool takesSideButtons: panel.visible
 sh tests/run.sh
 ```
 
-It runs every `tests/*.test.js` with `gjs` (the swipe on recorded fixtures, every style's knobs and outputs, the settings' table, search and report) and `tests/fingers.test.py`. It must pass before a commit. A new swipe case gets a real recording in `tests/fixtures/`, made with `libinput debug-events --device /dev/input/eventN`.
+It runs every `tests/*.test.js` with `gjs` (the swipe on recorded fixtures, every style's knobs and outputs, the settings' table, search and report), `tests/fingers.test.py`, and `tests/qml/*.test.qml` offscreen with `qml-qt6` against the stand-ins in `tests/qml/imports` (the blur `ui/Stage.qml` and `ui/Plain.qml` give; skipped without `qml-qt6`). It must pass before a commit. A new swipe case gets a real recording in `tests/fixtures/`, made with `libinput debug-events --device /dev/input/eventN`.
 
 ## House rules
 
