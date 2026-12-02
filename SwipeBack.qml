@@ -29,6 +29,8 @@ PluginComponent {
     readonly property string onlyApps: pluginData.onlyApps ?? ""
     readonly property bool invert: pluginData.invert ?? false
     readonly property bool forwardOn: pluginData.forward ?? true
+    // Only a swipe that starts at the touchpad's left or right edge, toward its middle
+    readonly property bool edgeOnly: pluginData.edgeOnly ?? false
     readonly property var tune: ({
             flick: pluginData.flick ?? "normal",
             angle: pluginData.angle ?? "normal"
@@ -67,6 +69,8 @@ PluginComponent {
     // The fingers' height on the touchpad as the swipe began (mm), and how far up (-) or down
     // (+) they wandered since, eased into -1..1: the bubble follows a little
     property real startY: NaN
+    // Where across the touchpad the two fingers came down, 0 to 1 (scripts/fingers.py)
+    property real startAt: NaN
     property real drift: 0
 
     onLiveChanged: if (live)
@@ -107,11 +111,14 @@ PluginComponent {
         if (!ev || paused && !rehearsal)
             return;
         const far = swipe.x, speed = ev.stop ? Swipe.speed(swipe, ev.t) : 0;
-        const end = Swipe.act(Swipe.feed(swipe, ev, reach, tune), invert, forwardOn);
+        const raw = Swipe.feed(swipe, ev, reach, tune);
+        // Off the edge, with the edge-only swipe on: a scroll, the swipe shows and does nothing
+        const away = edgeOnly && !Swipe.fromEdge(startAt, Math.sign(swipe.x || far));
+        const end = Swipe.act(away && raw !== "" ? "none" : raw, invert, forwardOn);
         // What the fingers' way would do: no bubble for a forward that is turned off
         const goes = Swipe.act(swipe.x > 0 ? "back" : "forward", invert, true);
         // live first: the bubble keeps the way gone as the fingers left it
-        live = swipe.lock === 1 && swipe.x !== 0 && (forwardOn || goes === "back");
+        live = !away && swipe.lock === 1 && swipe.x !== 0 && (forwardOn || goes === "back");
         armed = live && Swipe.ready(swipe, ev.t, reach, tune);
         gone = swipe.x;
         if (gone !== 0) {
@@ -137,8 +144,14 @@ PluginComponent {
         }
     }
 
-    // A line of scripts/fingers.py: "y <mm>" or "up"
+    // A line of scripts/fingers.py: "at <0..1>", "y <mm>" or "up"
     function finger(text) {
+        if (text.startsWith("at ")) {
+            startAt = Number(text.slice(3));
+            return;
+        }
+        if (text === "up")
+            startAt = NaN;
         if (text === "up" || !live) {
             startY = text === "up" ? NaN : Number(text.slice(2));
             return;

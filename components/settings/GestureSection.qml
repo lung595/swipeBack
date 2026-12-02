@@ -73,6 +73,13 @@ Column {
     }
 
     SwitchRow {
+        settingKey: "edgeOnly"
+        label: "From the edge only"
+        description: "A swipe acts only when it starts at the touchpad's left or right edge, so a sideways scroll from the middle never does."
+        defaultValue: false
+    }
+
+    SwitchRow {
         settingKey: "invert"
         label: "Swap directions"
         description: "Fingers to the left go back, to the right forward."

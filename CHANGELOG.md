@@ -12,6 +12,7 @@ The first version: two fingers across the touchpad go back or forward in any app
 - **Swipe back and forward.** Two fingers to the right go back, to the left forward, as the mouse's side buttons, or as <kbd>Alt</kbd>+<kbd>←</kbd> and <kbd>Alt</kbd>+<kbd>→</kbd> with *Action* on *Keys*.
 - **A swipe, not a scroll.** A swipe has to start sideways (*How level*: strict, normal or loose) and go far enough (*Sensitivity*, 15 to 60 mm). Moving back before you let go cancels it.
 - **Quick flicks.** A short, fast swipe acts too (off, normal or strong).
+- **From the edge only.** A setting: a swipe acts only when it starts at the touchpad's left or right edge, so a sideways scroll from the middle never does, in any app.
 - **Where it works.** Every app but the ones left alone (by default the browsers with a swipe of their own), or only the apps you choose, with a picker of the open apps. It pauses in fullscreen, and does nothing when no app is focused (the desktop, the desktop menu's wallpapers, the launcher), where two fingers only scroll. A plugin's surface that asks for it, such as Shelf in the Island, takes the swipe too.
 - **The bubble.** A bubble at the screen's edge comes out with your fingers, follows them a little up and down, and lights up once a release would act. Six styles: Expressive, Sling, Critter, Indicator, Drop and Comet.
 - **Make it yours.** Size, colour (the accent, neutral greys or your own), line thickness, opacity, blur behind and reduce motion in every style, plus four or five knobs of each style's own.

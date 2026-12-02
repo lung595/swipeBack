@@ -91,6 +91,17 @@ function skips(appId, list) {
     return id !== "" && list.toLowerCase().split(/[\s,]+/).some(part => part !== "" && id.includes(part));
 }
 
+// The edge-only swipe: fingers going right (+1) must come down in the left fifth of the
+// touchpad, going left (-1) in the right fifth, `at` being where they came down, 0 its left
+// edge. A sideways scroll from the middle then never acts. Unknown `at` (no finger reader):
+// any start, as without the setting.
+var EDGE = 0.2;
+function fromEdge(at, way) {
+    if (typeof at !== "number" || isNaN(at))
+        return true;
+    return way > 0 ? at <= EDGE : way < 0 ? at >= 1 - EDGE : false;
+}
+
 // The swipe may act over the focused app: mode "only" takes the apps of `only` alone, any
 // other mode all but those of `excluded`. With no app focused (the desktop, or a shell surface
 // that took the keyboard: a menu, the launcher), the same two fingers scroll sideways (the

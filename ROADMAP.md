@@ -13,7 +13,7 @@ Ideas, not promises, and no dates. The sections below come in this order, each o
 - [x] *Action*: mouse side buttons to the window under the pointer, or <kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>Alt</kbd>+<kbd>→</kbd> to the focused window.
 - [x] Nothing when no app is focused: the desktop, the desktop menu and its wallpapers, the launcher, DMS's popouts.
 - [x] Tests on real recorded swipes, scrolls and flicks.
-- [ ] *From the edge only*, as a choice: a swipe acts only when it starts near the left or right edge of the touchpad, so a sideways scroll from the middle never acts in any app.
+- [x] *From the edge only*, as a choice: a swipe acts only when it starts near the left or right edge of the touchpad, so a sideways scroll from the middle never acts in any app.
 - [ ] Read the touchpad alone (`libinput debug-events --device`), not every device the session can open.
 - [ ] A different *Sensitivity* per app.
 

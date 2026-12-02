@@ -8,7 +8,7 @@ const read = path => new TextDecoder().decode(GLib.file_get_contents(path)[1]);
 
 // A QML ".pragma library" file is plain JS once the pragma is gone
 const Swipe = new Function(read(here + "/../core/Swipe.js").replace(".pragma library", "")
-    + "; return { perMm, parse, fresh, feed, skips, allows, act };")();
+    + "; return { perMm, parse, fresh, feed, skips, allows, act, fromEdge };")();
 
 let count = 0, failures = 0;
 function eq(what, got, expected) {
@@ -83,6 +83,7 @@ eq("fingers up with nothing before", Swipe.feed(Swipe.fresh(), { t: 2, dx: 0, dy
 eq("skips: a part of the app id, any case", [Swipe.skips("LibreWolf", "librewolf"), Swipe.skips("io.gitlab.librewolf-community", "gimp, librewolf")], [true, true]);
 eq("skips: others, an empty list, no window", [Swipe.skips("kitty", "librewolf"), Swipe.skips("kitty", " , "), Swipe.skips("", "librewolf")], [false, false, false]);
 
+eq("fromEdge: right from the left fifth, left from the right fifth, anywhere when unknown", [Swipe.fromEdge(0.1, 1), Swipe.fromEdge(0.5, 1), Swipe.fromEdge(0.9, 1), Swipe.fromEdge(0.9, -1), Swipe.fromEdge(0.1, -1), Swipe.fromEdge(0.2, 1), Swipe.fromEdge(0.8, -1), Swipe.fromEdge(NaN, 1), Swipe.fromEdge(undefined, -1), Swipe.fromEdge(0.1, 0)], [true, false, false, true, false, true, true, true, true, false]);
 eq("allows: all but the excluded, no app (desktop, shell menu) only where a plugin takes the side buttons", [Swipe.allows("kitty", "all", "librewolf", ""), Swipe.allows("librewolf", "all", "librewolf", "kitty"), Swipe.allows("", "all", "", ""), Swipe.allows("", "all", "", "", true), Swipe.allows("", "only", "", "kitty", true)], [true, false, false, true, false]);
 eq("allows: only the listed, never a shell panel", [Swipe.allows("kitty", "only", "", "kitty"), Swipe.allows("foot", "only", "", "kitty"), Swipe.allows("", "only", "", "kitty")], [true, false, false]);
 
