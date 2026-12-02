@@ -146,12 +146,12 @@ PluginComponent {
 
     // A line of scripts/fingers.py: "at <0..1>", "y <mm>" or "up"
     function finger(text) {
+        // Kept past "up": the reader tells the lift before libinput ends the swipe, and the
+        // next two fingers down tell their own "at" first
         if (text.startsWith("at ")) {
             startAt = Number(text.slice(3));
             return;
         }
-        if (text === "up")
-            startAt = NaN;
         if (text === "up" || !live) {
             startY = text === "up" ? NaN : Number(text.slice(2));
             return;
@@ -239,6 +239,7 @@ PluginComponent {
                 buttons: injector.running,
                 focused: root.win?.appId ?? "",
                 shell: root.shellTakes,
+                at: isNaN(root.startAt) ? null : root.startAt,
                 rehearsal: root.rehearsal,
                 style: edge.stage.style,
                 drawn: edge.stage.status === Loader.Ready,
