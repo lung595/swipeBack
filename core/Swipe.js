@@ -91,10 +91,12 @@ function skips(appId, list) {
     return id !== "" && list.toLowerCase().split(/[\s,]+/).some(part => part !== "" && id.includes(part));
 }
 
-// The swipe may act over the focused app: mode "only" takes the apps of `only` alone (no
-// window, a shell panel, is none of them), any other mode all but those of `excluded`
+// The swipe may act over the focused app: mode "only" takes the apps of `only` alone, any
+// other mode all but those of `excluded`. Never with no app focused: the desktop, or a shell
+// surface that took the keyboard (a menu, the launcher), where the same two fingers scroll
+// sideways (the wallpapers of the desktop menu) and there is nothing to go back in.
 function allows(appId, mode, excluded, only) {
-    return mode === "only" ? skips(appId, only) : !skips(appId, excluded);
+    return appId !== "" && (mode === "only" ? skips(appId, only) : !skips(appId, excluded));
 }
 
 // What a swipe's end stands for with the user's settings: back and forward swapped when
