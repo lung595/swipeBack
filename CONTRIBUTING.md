@@ -8,6 +8,7 @@ Notes for anyone working on the code. To use Swipe Back, read the [README](READM
 - [Architecture](#architecture)
 - [Project layout](#project-layout)
 - [Bubble styles](#bubble-styles)
+- [Swipes in your plugin](#swipes-in-your-plugin)
 - [Tests](#tests)
 - [House rules](#house-rules)
 - [Conventions](#conventions)
@@ -116,6 +117,17 @@ qsb-qt6 --qt6 -o ui/drop/drop.frag.qsb ui/drop/drop.frag
 ```
 
 Commit the `.frag` and its `.qsb` together.
+
+## Swipes in your plugin
+
+With no app focused (a shell surface has the keyboard), the swipe does nothing, since the desktop menu and the launcher scroll sideways with the same two fingers. A plugin whose surface goes back and forward with the mouse's side buttons can ask for the swipe while that surface is open: give its daemon
+
+```qml
+// True while the surface is open: Swipe Back swipes here although no app has the keyboard
+readonly property bool takesSideButtons: panel.visible
+```
+
+`SwipeBack.qml` reads `takesSideButtons` on every plugin daemon (`PluginService.pluginDaemonInstances`). With *Action* on *Mouse buttons*, the press goes to the surface under the pointer, as a mouse's would. Shelf does this for its Island face and its window. The setting *Only in these apps* never takes such a surface.
 
 ## Tests
 

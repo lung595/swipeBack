@@ -19,6 +19,7 @@ with a small bubble at the screen's edge that fills as you swipe.
 - **A bubble at the edge.** It comes out with your fingers, follows them a little up and down, lights up once a release would act, and goes back if you change your mind. Six styles to choose from, each with its own knobs.
 - **Leaves alone what has its own swipe.** Browsers with a swipe of their own are left out by default, so a page never goes back twice. You pick the apps it leaves alone, or the only apps it works in.
 - **Never where you scroll sideways in the shell.** On the desktop, in the desktop menu (its wallpapers), in the launcher or a DMS popout, two fingers only scroll.
+- **Works in plugins that ask for it.** [Shelf](https://github.com/lung595/Shelf) in the Island goes back and forward in its places with the same swipe. Any plugin can ask for it, see [CONTRIBUTING](CONTRIBUTING.md#swipes-in-your-plugin).
 - **Pauses in fullscreen**, where a game may use the side buttons.
 - **Light.** Nothing is drawn at rest. It reads the touchpad and sends a button press, nothing more.
 
@@ -102,7 +103,7 @@ In **Settings → Plugins**, turn **Swipe Back** on.
 | Two fingers up or down, or slanted | Nothing: a scroll |
 | Moving back before you let go | Nothing |
 
-The swipe works over the focused app. It does nothing when no app is focused (the desktop, the desktop menu, the launcher, a DMS popout), in a fullscreen window, or in an app left alone.
+The swipe works over the focused app, and over a plugin's surface that asks for it, such as Shelf in the Island. It does nothing when no app is focused (the desktop, the desktop menu, the launcher, a DMS popout), in a fullscreen window, or in an app left alone.
 
 With *Action* on *Mouse buttons* (the default), back and forward go to the window under the pointer, as a mouse's side buttons would. On *Keys* they go to the focused window as <kbd>Alt</kbd>+<kbd>←</kbd> and <kbd>Alt</kbd>+<kbd>→</kbd>, for apps that ignore the side buttons.
 
