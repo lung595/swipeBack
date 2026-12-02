@@ -42,7 +42,10 @@ PluginComponent {
     // The window with the keyboard, not the one under the pointer: Wayland tells no client
     // which that is. None while a panel of the shell has the keyboard.
     readonly property var win: ToplevelManager.activeToplevel
-    readonly property bool paused: !active || pauseFullscreen && (win?.fullscreen ?? false) || !Swipe.allows(win?.appId ?? "", appMode, excluded, onlyApps)
+    // A plugin's shell surface, open now, that goes back and forward with the side buttons: its
+    // daemon says so with `takesSideButtons` (Shelf in the Island)
+    readonly property bool shellTakes: Object.values(PluginService.pluginDaemonInstances ?? {}).some(d => d?.takesSideButtons === true)
+    readonly property bool paused: !active || pauseFullscreen && (win?.fullscreen ?? false) || !Swipe.allows(win?.appId ?? "", appMode, excluded, onlyApps, shellTakes)
 
     // The settings' preview while there is one (components/settings/Preview.qml sets it; gone
     // with the page). While it is watched the swipe is a rehearsal: read and told as ever,

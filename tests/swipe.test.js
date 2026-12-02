@@ -83,7 +83,7 @@ eq("fingers up with nothing before", Swipe.feed(Swipe.fresh(), { t: 2, dx: 0, dy
 eq("skips: a part of the app id, any case", [Swipe.skips("LibreWolf", "librewolf"), Swipe.skips("io.gitlab.librewolf-community", "gimp, librewolf")], [true, true]);
 eq("skips: others, an empty list, no window", [Swipe.skips("kitty", "librewolf"), Swipe.skips("kitty", " , "), Swipe.skips("", "librewolf")], [false, false, false]);
 
-eq("allows: all but the excluded, never no app (desktop, shell menu)", [Swipe.allows("kitty", "all", "librewolf", ""), Swipe.allows("librewolf", "all", "librewolf", "kitty"), Swipe.allows("", "all", "", "")], [true, false, false]);
+eq("allows: all but the excluded, no app (desktop, shell menu) only where a plugin takes the side buttons", [Swipe.allows("kitty", "all", "librewolf", ""), Swipe.allows("librewolf", "all", "librewolf", "kitty"), Swipe.allows("", "all", "", ""), Swipe.allows("", "all", "", "", true), Swipe.allows("", "only", "", "kitty", true)], [true, false, false, true, false]);
 eq("allows: only the listed, never a shell panel", [Swipe.allows("kitty", "only", "", "kitty"), Swipe.allows("foot", "only", "", "kitty"), Swipe.allows("", "only", "", "kitty")], [true, false, false]);
 
 // --- what an end stands for --------------------------------------------------------
