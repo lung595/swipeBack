@@ -14,6 +14,8 @@ Ideas, not promises, and no dates. The sections below come in this order, each o
 - [x] Nothing when no app is focused: the desktop, the desktop menu and its wallpapers, the launcher, DMS's popouts.
 - [x] Tests on real recorded swipes, scrolls and flicks.
 - [x] *From the edge only*, as a choice: a swipe acts only when it starts near the left or right edge of the touchpad, so a sideways scroll from the middle never acts in any app.
+- [x] One finger from the touchscreen's left or right edge goes back, Android's way, through an invisible strip at each edge that keeps the touch from the app.
+- [ ] Touchscreen: try with real fingers (strip width, reach in mm of screen), and a touchscreen plugged in after the shell started.
 - [ ] Read the touchpad alone (`libinput debug-events --device`), not every device the session can open.
 - [ ] A different *Sensitivity* per app.
 

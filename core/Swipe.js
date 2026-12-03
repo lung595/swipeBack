@@ -84,6 +84,31 @@ function feed(s, ev, reach, tune) {
     return "";
 }
 
+// One finger from a screen edge, Android's way (its EdgeBackGestureHandler): the same lock, reach
+// and flick as two fingers, but only inward counts, and both edges go back. side: -1 the left
+// edge's strip, +1 the right one's. ev as parse gives it, in the same units (perMm a millimetre
+// on the screen). "" while the finger is on, then "back" or "none".
+// A screen reports the finger to the pixel, so its first moves are steps of 1 px either way:
+// the way is told from the whole move since it came down, once it is `slop` long (Android's
+// touch slop), and a sideways one is anything closer to level than to upright (Android's dx > dy).
+var slop = 2 * perMm;
+// The share of the touchpad's reach a finger on the screen must pull: 30 mm there is 12 here
+var touchShare = 0.4;
+function touch(s, ev, reach, tune, side) {
+    if (!ev.stop && s.lock === 0) {
+        s.pre = { dx: (s.pre?.dx ?? 0) + ev.dx, dy: (s.pre?.dy ?? 0) + ev.dy };
+        if (Math.hypot(s.pre.dx, s.pre.dy) < slop)
+            return "";
+        ev = { t: ev.t, dx: s.pre.dx, dy: s.pre.dy, stop: false };
+        tune = { flick: tune?.flick, angle: "loose" };
+    }
+    const way = Math.sign(s.x);
+    const end = feed(s, ev, reach, tune);
+    if (end === "")
+        return "";
+    return end !== "none" && way === -side ? "back" : "none";
+}
+
 // The focused app is one the user left out: `list` is app ids, or parts of one, between
 // commas or spaces ("librewolf" also covers its Flatpak's io.gitlab.librewolf-community)
 function skips(appId, list) {

@@ -10,7 +10,21 @@ Column {
     SwitchRow {
         settingKey: "active"
         label: "Swipe to go back"
-        description: "Two fingers to the right go back, to the left forward. The click goes to what is under the pointer."
+        description: "Two fingers to the right go back, to the left forward. The click goes to what is under the pointer, or under the finger on a touchscreen."
+        defaultValue: true
+    }
+
+    SwitchRow {
+        settingKey: "touchpad"
+        label: "Touchpad"
+        description: "Two fingers across the touchpad."
+        defaultValue: true
+    }
+
+    SwitchRow {
+        settingKey: "touchscreen"
+        label: "Touchscreen"
+        description: "One finger from the screen's left or right edge toward its middle goes back, as on Android. A strip 5 mm wide at each edge takes the touch, and the mouse there too. The finger needs 40 % of Sensitivity: 12 mm by default."
         defaultValue: true
     }
 

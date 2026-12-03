@@ -22,8 +22,14 @@ var SECTIONS = [
 var SETTINGS = [
     // Gesture: on/off, how far, how quick, how level, which way
     { "key": "active", "section": "gesture", "label": "Swipe to go back", "default": true,
-      "help": "Two fingers to the right go back, to the left forward, in any app",
+      "help": "Two fingers to the right go back, to the left forward, in any app. One finger from the screen's edge too",
       "words": ["enable", "on", "off", "turn", "activer", "désactiver", "allumer", "geste", "glisser", "retour", "swipe"] },
+    { "key": "touchpad", "section": "gesture", "label": "Touchpad", "default": true,
+      "help": "Two fingers across the touchpad",
+      "words": ["touchpad", "trackpad", "two fingers", "pavé tactile", "deux doigts"] },
+    { "key": "touchscreen", "section": "gesture", "label": "Touchscreen", "default": true,
+      "help": "One finger from the screen's left or right edge goes back, as on Android",
+      "words": ["touchscreen", "touch", "finger", "screen edge", "android", "écran tactile", "doigt", "bord de l'écran"] },
     { "key": "reachMm", "section": "gesture", "label": "Sensitivity", "default": 30,
       "help": "How far the fingers travel before it goes back or forward: shorter is more sensitive",
       "words": ["length", "distance", "reach", "threshold", "far", "mm", "sensibilité", "longueur", "seuil", "loin"] },

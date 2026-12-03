@@ -15,6 +15,7 @@ with a small bubble at the screen's edge that fills as you swipe.
 ## What it does
 
 - **Back and forward everywhere.** File managers, settings, image viewers, DMS's own settings: any app that knows the mouse's back and forward buttons, or <kbd>Alt</kbd>+<kbd>←</kbd> and <kbd>Alt</kbd>+<kbd>→</kbd>.
+- **One finger from the screen's edge, as on Android.** On a touchscreen, slide one finger from the left or right edge toward the middle to go back. The app below never sees that touch.
 - **A swipe, not a scroll.** It acts only on a swipe that starts sideways and goes far enough. A vertical or slanted scroll never acts, and a quick flick acts even when it is short.
 - **A bubble at the edge.** It comes out with your fingers, follows them a little up and down, lights up once a release would act, and goes back if you change your mind. Six styles to choose from, each with its own knobs.
 - **Leaves alone what has its own swipe.** Browsers with a swipe of their own are left out by default, so a page never goes back twice. You pick the apps it leaves alone, or the only apps it works in.
@@ -103,10 +104,14 @@ In **Settings → Plugins**, turn **Swipe Back** on.
 | Two fingers up or down, or slanted | Nothing: a scroll |
 | Moving back before you let go | Nothing |
 | With *From the edge only*: two fingers to the right from the touchpad's left edge, or to the left from its right edge | Back or forward; from the middle, nothing |
+| One finger from the touchscreen's left or right edge toward the middle | Back, at the window where the finger lets go |
+| One finger along the edge, or back out | Nothing |
 
 The swipe works over the focused app, and over a plugin's surface that asks for it, such as Shelf in the Island. It does nothing when no app is focused (the desktop, the desktop menu, the launcher, a DMS popout), in a fullscreen window, or in an app left alone.
 
-With *Action* on *Mouse buttons* (the default), back and forward go to the window under the pointer, as a mouse's side buttons would. On *Keys* they go to the focused window as <kbd>Alt</kbd>+<kbd>←</kbd> and <kbd>Alt</kbd>+<kbd>→</kbd>, for apps that ignore the side buttons.
+With *Action* on *Mouse buttons* (the default), back and forward go to the window under the pointer, as a mouse's side buttons would. After a swipe on the touchscreen, the pointer first jumps to where the finger let go, so back goes to that window.
+
+The touchscreen swipe needs an invisible strip 5 mm wide at each side of every screen. A touch that starts there goes to Swipe Back, not to the app below. The strip catches the mouse too: a click in those 5 mm does nothing. Turn *Touchscreen* off to give the edges back. The strips are there only when a touchscreen is plugged in and the swipe is not paused. On *Keys* they go to the focused window as <kbd>Alt</kbd>+<kbd>←</kbd> and <kbd>Alt</kbd>+<kbd>→</kbd>, for apps that ignore the side buttons.
 
 ### Command line
 
@@ -122,7 +127,7 @@ A search field at the top finds any setting, in English or French. A changed row
 
 | Section | Settings |
 | --- | --- |
-| **Gesture** | *Swipe to go back* (on or off) · *Sensitivity*: how far the fingers travel, 15 to 60 mm, 30 by default · *Quick flicks*: off, normal or strong · *How level*: how sideways a swipe must start, strict, normal or loose · *From the edge only*: a swipe acts only when it starts at the touchpad's left or right edge · *Swap directions* · *Swipe forward too* |
+| **Gesture** | *Swipe to go back* (on or off) · *Touchpad* and *Touchscreen*, each on or off · *Sensitivity*: how far the fingers travel, 15 to 60 mm, 30 by default · *Quick flicks*: off, normal or strong · *How level*: how sideways a swipe must start, strict, normal or loose · *From the edge only*: a swipe acts only when it starts at the touchpad's left or right edge · *Swap directions* · *Swipe forward too* |
 | **Apps** | *Where it works*: every app but some, or only some · *Apps left alone* (by default Firefox, LibreWolf, Zen, Floorp and Waterfox, which have their own swipe) · *Only in these apps* · *Pause in fullscreen* · *Action*: mouse buttons or keys |
 | **Appearance** | *Show the bubble* · *Bubble style* · *Bubble size*: small, normal or large · *Bubble colour*: the theme's accent, neutral greys or your own · *Line thickness* · *Opacity* · *Blur behind* (needs blur on in the shell's settings) · *Reduce motion* · the chosen style's own knobs, with a live preview and *Reset this style* |
 | **Help** | The command that shows what the plugin sees · *Anonymous report*: copy a report for a bug · *Reset everything*, after one question |
@@ -159,6 +164,7 @@ With *Reduce motion* every style becomes the same still bubble: it fades in at t
 | The bubble shows but the app does not go back | `dms ipc call swipeBack status`: if `"buttons":false`, see [step 3](#3-let-your-session-press-back-and-forward). If it is `true`, the app may ignore the side buttons: set *Action* to *Keys* |
 | A browser goes back twice | It has a swipe of its own: add it to *Apps left alone* |
 | It fires while I scroll sideways in an app | A sideways scroll and a swipe are the same move: turn on *From the edge only* and start a swipe at the touchpad's edge, or add that app to *Apps left alone* |
+| A click at the very edge of the screen does nothing | The touchscreen swipe's strip is there: turn *Touchscreen* off if you have no use for it |
 | A short swipe goes back when I did not mean it | Turn *Quick flicks* off, or raise *Sensitivity* |
 | A swipe in a game presses back | Keep *Pause in fullscreen* on, or add the game to *Apps left alone* |
 | Settings changed in the file are not taken | `dms restart` (a plugin reload keeps old files of its subfolders) |

@@ -17,7 +17,7 @@ PluginSettings {
     // The one thing the plugin cannot do itself: the touchpad is root's to read
     StyledText {
         width: parent.width
-        visible: root.daemon !== null && root.daemon.active && !root.daemon.touchpad
+        visible: root.daemon !== null && root.daemon.active && root.daemon.touchpadOn && !root.daemon.touchpad
         wrapMode: Text.Wrap
         color: Theme.error
         font.pixelSize: Theme.fontSizeSmall

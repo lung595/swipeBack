@@ -17,11 +17,18 @@ import "ui"
 // scroll core/Swipe.js tells a swipe from. A swipe ends as one click of a virtual mouse's
 // back or forward button (scripts/inject.py), which goes to what is under the pointer.
 // The scroll itself still reaches the app: nothing here can take it away.
+//
+// One finger from the touchscreen's left or right edge goes back too, Android's way: an
+// invisible strip at each edge (ui/TouchStrip.qml) takes the touch, so the app never sees it,
+// and the click goes where the finger let go (the pointer is put there first).
 PluginComponent {
     id: root
 
     // The settings, keys and defaults as SwipeBackSettings.qml shows them
     readonly property bool active: pluginData.active ?? true
+    // The two ways in, each on or off
+    readonly property bool touchpadOn: pluginData.touchpad ?? true
+    readonly property bool touchscreenOn: pluginData.touchscreen ?? true
     readonly property bool pauseFullscreen: pluginData.pauseFullscreen ?? true
     // Browsers with a swipe of their own: one more would go back twice
     readonly property string excluded: pluginData.excluded ?? "firefox, librewolf, zen, floorp, waterfox"
@@ -40,6 +47,8 @@ PluginComponent {
     readonly property bool indicator: pluginData.indicator ?? true
     // The travel that arms the bubble, in libinput's units
     readonly property real reach: Math.max(15, Math.min(60, Number(pluginData.reachMm ?? 30) || 30)) * Swipe.perMm
+    // On the touchscreen, in millimetres of screen: 12 mm by default, a thumb's pull from the edge
+    readonly property real touchReach: reach * Swipe.touchShare
 
     // The window with the keyboard, not the one under the pointer: Wayland tells no client
     // which that is. None while a panel of the shell has the keyboard.
@@ -59,7 +68,7 @@ PluginComponent {
     property var swipe: Swipe.fresh()
     property real gone: 0
     // The way gone in reaches: what a style is given
-    readonly property real t: Math.abs(gone) / reach
+    readonly property real t: Math.abs(gone) / (isNaN(atY) ? reach : touchReach)
     property bool live: false
     property bool fromRight: false
     property bool forward: false
@@ -72,6 +81,15 @@ PluginComponent {
     // Where across the touchpad the two fingers came down, 0 to 1 (scripts/fingers.py)
     property real startAt: NaN
     property real drift: 0
+    // A one-finger swipe from a screen's edge: where on its screen it came down (logical px),
+    // NaN for two fingers on the touchpad, the bubble's height then; and that screen
+    property real atY: NaN
+    property var touchScreen: null
+    // The finger as it was last told: { x, y, y0, perMm }, null between swipes
+    property var touchAt: null
+    // Some touchscreen is plugged in (/proc/bus/input/devices, read once)
+    property bool touchscreen: false
+    readonly property bool strips: active && touchscreenOn && touchscreen && !paused && injector.running
 
     onLiveChanged: if (live)
         drift = 0
@@ -89,6 +107,22 @@ PluginComponent {
         swipe = Swipe.fresh();
         live = false;
         gone = 0;
+        touchAt = null;
+    }
+
+    // A swipe's end, either way in: kept for the status, and acted on unless "none". before:
+    // what goes to the virtual mouse first (the pointer's place for a touch)
+    function done(end, far, speed, before) {
+        last = end;
+        recent = recent.concat([{
+                mm: Math.round(Math.abs(far) / Swipe.perMm),
+                speed: Math.round(speed / Swipe.perMm),
+                end: end
+            }]).slice(-10);
+        if (end !== "none" && injector.running) {
+            injector.write(before + (keys ? "key " : "") + end + "\n");
+            acted++;
+        }
     }
 
     onPausedChanged: rest()
@@ -108,7 +142,7 @@ PluginComponent {
             return;
         }
         const ev = Swipe.parse(text);
-        if (!ev || paused && !rehearsal)
+        if (!ev || paused && !rehearsal || !touchpadOn || touchAt !== null)
             return;
         const far = swipe.x, speed = ev.stop ? Swipe.speed(swipe, ev.t) : 0;
         const raw = Swipe.feed(swipe, ev, reach, tune);
@@ -119,6 +153,8 @@ PluginComponent {
         const goes = Swipe.act(swipe.x > 0 ? "back" : "forward", invert, true);
         // live first: the bubble keeps the way gone as the fingers left it
         live = !away && swipe.lock === 1 && swipe.x !== 0 && (forwardOn || goes === "back");
+        if (live)
+            atY = NaN;
         armed = live && Swipe.ready(swipe, ev.t, reach, tune);
         gone = swipe.x;
         if (gone !== 0) {
@@ -130,18 +166,61 @@ PluginComponent {
         if (end === "")
             return;
         outcome = end;
-        if (rehearsal)
+        if (!rehearsal)
+            done(end, far, speed, "");
+    }
+
+    // One finger on a strip of ui/TouchStrip.qml: its phase, place on the strip's screen
+    // (logical px) and time (s). The lock, reach and flick of two fingers, in millimetres of
+    // screen; only inward counts, and both edges go back.
+    function touch(strip, phase, x, y, t) {
+        if (phase === "down") {
+            rest();
+            touchAt = { x: x, y: y, y0: y, perMm: strip.perMm };
+            touchScreen = strip.screen;
+            atY = y;
             return;
-        last = end;
-        recent = recent.concat([{
-                mm: Math.round(Math.abs(far) / Swipe.perMm),
-                speed: Math.round(speed / Swipe.perMm),
-                end: end
-            }]).slice(-10);
-        if (end !== "none" && injector.running) {
-            injector.write((keys ? "key " : "") + end + "\n");
-            acted++;
         }
+        if (touchAt === null)
+            return;
+        if (phase === "cancel")
+            return rest();
+        const stop = phase === "up", u = Swipe.perMm / touchAt.perMm;
+        const ev = { t: t, dx: stop ? 0 : (x - touchAt.x) * u, dy: stop ? 0 : (y - touchAt.y) * u, stop: stop };
+        // A move of nothing would read as a scroll's first event
+        if (!stop && ev.dx === 0 && ev.dy === 0)
+            return;
+        touchAt.x = x;
+        touchAt.y = y;
+        const far = swipe.x, speed = stop ? Swipe.speed(swipe, t) : 0;
+        const end = Swipe.touch(swipe, ev, touchReach, tune, strip.side);
+        live = swipe.lock === 1 && Math.sign(swipe.x) === -strip.side;
+        armed = live && Swipe.ready(swipe, t, touchReach, tune);
+        gone = swipe.x;
+        if (gone !== 0) {
+            fromRight = gone < 0;
+            forward = false;
+        }
+        if (live) {
+            outcome = "";
+            // The bubble follows the finger a little, as it does two on the touchpad
+            drift = Math.tanh((y - touchAt.y0) / touchAt.perMm / 12);
+        }
+        if (end === "")
+            return;
+        outcome = end;
+        touchAt = null;
+        done(end, far, speed, "at " + place(strip.screen, x, y) + "\n");
+    }
+
+    // A point of a screen as "<x> <y>", 0 to 1 across all the screens together: the room the
+    // compositor maps the virtual mouse's absolute pointer to (niri's global bounding rectangle)
+    function place(screen, x, y) {
+        const all = Array.from(Quickshell.screens);
+        const left = Math.min(...all.map(s => s.x)), top = Math.min(...all.map(s => s.y));
+        const wide = Math.max(...all.map(s => s.x + s.width)) - left, tall = Math.max(...all.map(s => s.y + s.height)) - top;
+        const at = (v, room) => Math.max(0, Math.min(1, v / room)).toFixed(5);
+        return at(screen.x + x - left, wide) + " " + at(screen.y + y - top, tall);
     }
 
     // A line of scripts/fingers.py: "at <0..1>", "y <mm>" or "up"
@@ -164,18 +243,19 @@ PluginComponent {
     }
 
     function sync() {
-        reader.running = active || rehearsal;
+        reader.running = active && touchpadOn || rehearsal;
         injector.running = active;
     }
 
     onActiveChanged: sync()
+    onTouchpadOnChanged: sync()
 
     // Starts both, and again if one died (a touchpad unplugged takes libinput with it)
     Timer {
         interval: 5000
         repeat: true
         triggeredOnStart: true
-        running: root.active && !(reader.running && injector.running) || root.rehearsal && !reader.running
+        running: root.active && !(reader.running === root.touchpadOn && injector.running) || root.rehearsal && !reader.running
         onTriggered: root.sync()
     }
 
@@ -216,10 +296,41 @@ PluginComponent {
         stdinEnabled: true
     }
 
+    // shortcut: read once at start, a touchscreen plugged in later needs a shell restart; the
+    // direct property (B: PROP bit 1, INPUT_PROP_DIRECT) also matches a pen display
+    Process {
+        running: true
+        command: ["grep", "-qE", "^B: PROP=[0-9a-f]*[2367abef]$", "/proc/bus/input/devices"]
+        onExited: code => root.touchscreen = code === 0
+    }
+
+    Variants {
+        model: root.strips ? Quickshell.screens : []
+
+        Scope {
+            id: both
+
+            required property var modelData
+
+            TouchStrip {
+                screen: both.modelData
+                side: -1
+                onTouched: (phase, x, y, t) => root.touch(this, phase, x, y, t)
+            }
+
+            TouchStrip {
+                screen: both.modelData
+                side: 1
+                onTouched: (phase, x, y, t) => root.touch(this, phase, x, y, t)
+            }
+        }
+    }
+
     Edge {
         id: edge
 
-        screen: CompositorService.getFocusedScreen()
+        screen: !isNaN(root.atY) && root.touchScreen ? root.touchScreen : CompositorService.getFocusedScreen()
+        atY: root.atY
         gesture: root
         pluginData: root.pluginData
         on: root.indicator && !root.rehearsal
@@ -235,6 +346,8 @@ PluginComponent {
                 active: root.active,
                 paused: root.paused,
                 touchpad: root.touchpad,
+                touchscreen: root.touchscreen,
+                strips: root.strips,
                 reading: reader.running,
                 buttons: injector.running,
                 focused: root.win?.appId ?? "",

@@ -8,7 +8,7 @@ const read = path => new TextDecoder().decode(GLib.file_get_contents(path)[1]);
 
 // A QML ".pragma library" file is plain JS once the pragma is gone
 const Swipe = new Function(read(here + "/../core/Swipe.js").replace(".pragma library", "")
-    + "; return { perMm, parse, fresh, feed, skips, allows, act, fromEdge };")();
+    + "; return { perMm, parse, fresh, feed, skips, allows, act, fromEdge, touch };")();
 
 let count = 0, failures = 0;
 function eq(what, got, expected) {
@@ -106,6 +106,35 @@ eq("shellTakes: false when none does, or not as a true bool", [{ shelf: { takesS
 const paused = new Function("active", "pauseFullscreen", "win", "appMode", "excluded", "onlyApps", "shellTakes", "Swipe", "return " + expr("paused"));
 eq("paused: no focused app goes on only while a daemon takes the side buttons", [paused(true, true, null, "all", "", "", true, Swipe), paused(true, true, null, "all", "", "", false, Swipe), paused(true, true, null, "only", "", "kitty", true, Swipe)], [false, true, true]);
 eq("paused: shellTakes leaves a focused app as it was", [paused(true, true, { appId: "librewolf" }, "all", "librewolf", "", true, Swipe), paused(true, true, { appId: "kitty" }, "all", "librewolf", "", false, Swipe)], [true, false]);
+
+// --- one finger from a screen edge ------------------------------------------------
+// A drag of `mm` along (dx, dy) in 2 mm steps 16 ms apart, then the lift, through touch()
+function drag(side, dx, dy, mm, reachMm, pause) {
+    const s = Swipe.fresh(), n = Math.round(mm / 2);
+    let end = "", t = 0;
+    for (let i = 0; i < n; i++) {
+        t += 0.016;
+        end = Swipe.touch(s, { t: t, dx: dx * 2 * Swipe.perMm, dy: dy * 2 * Swipe.perMm, stop: false }, reachMm * Swipe.perMm, null, side);
+    }
+    return [end, Swipe.touch(s, { t: t + (pause || 0.016), dx: 0, dy: 0, stop: true }, reachMm * Swipe.perMm, null, side)];
+}
+eq("touch: from the left edge inward goes back", drag(-1, 1, 0, 40, 30), ["", "back"]);
+eq("touch: from the right edge inward goes back too", drag(1, -1, 0, 40, 30), ["", "back"]);
+eq("touch: outward from either edge does nothing", [drag(-1, -1, 0, 40, 30)[1], drag(1, 1, 0, 40, 30)[1]], ["none", "none"]);
+eq("touch: along the edge is a scroll", drag(-1, 0.3, 1, 40, 30)[1], "none");
+eq("touch: short and slow does nothing", drag(-1, 1, 0, 10, 30, 0.3)[1], "none");
+// Real fingers, logged at 5.1 px/mm: the first step (1, 1) px is no slant, and 27° from level still goes
+function steps(side, pts, perMm) {
+    const s = Swipe.fresh(), u = Swipe.perMm / perMm;
+    let end = "";
+    for (let i = 1; i < pts.length; i++)
+        end = Swipe.touch(s, { t: i * 0.012, dx: (pts[i][0] - pts[i - 1][0]) * u, dy: (pts[i][1] - pts[i - 1][1]) * u, stop: false }, 12 * Swipe.perMm, null, side);
+    return [end, Swipe.touch(s, { t: pts.length * 0.012, dx: 0, dy: 0, stop: true }, 12 * Swipe.perMm, null, side)];
+}
+eq("touch: a 1 px slant first, then level", steps(-1, [[0, 287], [1, 288], [3, 288], [7, 290], [13, 291], [20, 294], [33, 299], [51, 307], [80, 320], [112, 331], [141, 342], [161, 346]], 5.1)[1], "back");
+eq("touch: 27° from level", steps(-1, [[3, 408], [4, 409], [5, 409], [7, 410], [10, 412], [14, 415], [22, 419], [41, 427], [64, 436], [83, 445], [102, 458], [120, 470]], 5.1)[1], "back");
+eq("touch: straight down the edge stays a scroll", steps(-1, [[0, 100], [1, 110], [2, 130], [3, 160], [4, 200], [5, 260]], 5.1)[1], "none");
+eq("touch: short and quick is a flick", drag(-1, 2, 0, 6, 30)[1], "back");
 
 // --- what an end stands for --------------------------------------------------------
 eq("act: as is", [Swipe.act("back", false, true), Swipe.act("forward", false, true)], ["back", "forward"]);

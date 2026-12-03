@@ -2,7 +2,7 @@
     "$schema": "https://github.com/duxlabs-dev/dux-shell/raw/refs/heads/master/quickshell/PLUGINS/plugin-schema.json",
     "id": "swipeBack",
     "name": "Swipe Back",
-    "description": "Two fingers across the touchpad go back or forward in any app, with a bubble at the screen's edge.",
+    "description": "Two fingers across the touchpad, or one finger from the touchscreen's edge, go back or forward in any app, with a bubble at the screen's edge.",
     "version": "0.1.0",
     "author": "lung595",
     "license": "MIT",

@@ -75,7 +75,7 @@ eq(/ResetAll \{\}/.test(sectionFile("Help")), true, "reset everything, in Help")
 eq(/if \(root\.asking\)\s*SettingHost\.reset/.test(file("components/settings/ResetAll.qml")), true, "which asks before it resets");
 
 // The rehearsal: no button, no bubble at the edge, and the settings' preview drives it
-eq(/if \(rehearsal\)\s*return;[\s\S]*injector\.write/.test(file("SwipeBack.qml")), true, "a rehearsed swipe ends before the button");
+eq(/if \(!rehearsal\)\s*done\(end, far, speed, ""\);/.test(file("SwipeBack.qml")), true, "a rehearsed swipe ends before the button");
 eq(/on: root\.indicator && !root\.rehearsal/.test(file("SwipeBack.qml")), true, "and shows no bubble at the edge");
 eq(/daemon\.rehearser = preview/.test(file("components/settings/Preview.qml")), true, "the preview is what the daemon rehearses for");
 eq(S.SETTINGS.filter(s => s.anchor === "appMode").map(s => s.key), ["excluded", "onlyApps"], "the two app lists hang on the mode");
